@@ -18,9 +18,9 @@ AI エージェントに任せるなら、次の文を貼り付けてくださ�
 https://github.com/toshi-kuji/fasthighlight/releases/latest から fhl をインストールして、`fhl --help` を実行して。
 ```
 
-[AI エージェントで使う方法](../cli.html#with-an-ai-agent)
+[AI エージェントで使う方法](cli.html#with-an-ai-agent)
 
-[GitHub](https://github.com/toshi-kuji/fasthighlight) · [目次](../contents.html) · [✨デモ](../demo/)
+[GitHub](https://github.com/toshi-kuji/fasthighlight) · [目次](contents.html) · [✨デモ](../demo/)
 
 </div>
 
@@ -44,7 +44,7 @@ fhl README.md          # README.md と同じ場所に README.html と highlight.
 fhl -o dist/ docs/     # docs/ にあるすべての .md を dist/ に変換する
 ```
 
-[`fhl` について詳しく](../cli.html)。すべてのオプションと使用例は `fhl --help` で確認できます。
+[`fhl` について詳しく](cli.html)。すべてのオプションと使用例は `fhl --help` で確認できます。
 
 ### ライブラリ
 
@@ -59,7 +59,7 @@ import (
 err := markdown.NewConverter().Convert(src, w)
 ```
 
-[ライブラリについて詳しく](../library.html)。API リファレンスは [pkg.go.dev](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight) にあります。
+[ライブラリについて詳しく](library.html)。API リファレンスは [pkg.go.dev](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight) にあります。
 
 </div>
 
@@ -67,15 +67,15 @@ err := markdown.NewConverter().Convert(src, w)
 
 ## できること
 
-- **技術ブログやドキュメントサイトを作る。** Go ならライブラリをアプリに組み込み、ほかの言語なら `fhl` を呼び出します。[詳しく](../use-cases.html#static-site-builds)
-- **コードの配色を、自分のビルドやテンプレートで使う。** `fhl --print-css > highlight.css` で、テーマの CSS だけを書き出せます。[詳しく](../themes.html)
-- **自前のビルドで変換する Markdown の、コードブロックだけに色を付ける。** `fhl --code-blocks page.md` は、色を付けたコードブロックを 1 つにつき 1 行の JSON で書き出します。[詳しく](../cli.html#code-blocks-only)
-- **フォルダーを簡単な静的サイトにする。** `fhl --static-site -o dist/ docs/` で、そのままブラウザーで開けるページを作れます。見出しには id が付き、ページ間のリンクはつながり、独自のスタイルを書き足せるスタイルシートが 1 つ付きます。このサイトも、この方法で CI でビルドしています。[詳しく](../use-cases.html#a-documentation-site)
-- **大量の Markdown を一度に変換する。** `fhl -o dist/ docs/` なら、フォルダー全体を 1 回で変換します。[詳しく](../use-cases.html#convert-a-folder)
-- **AI エージェントに文書を公開させる。** AI が Markdown を書き、`fhl` が HTML に変換し、AI がスタイルを整えます。`--json` を付けると、結果をプログラムで読める形で返します。[詳しく](../cli.html#ai-agents)
-- **CI で文書をチェックする。** `fhl --check --strict docs/` は、言語名のないコードブロックや、`fhl` が色を付けられない言語のコードブロックがあると失敗します。[詳しく](../use-cases.html#check-in-ci)
-- **ソースコードを色付きの HTML にする。** `fhl main.go` [詳しく](../use-cases.html#code-files)
-- **そのまま開ける HTML ファイルを 1 つ作る。** `fhl --single-html README.md` [詳しく](../use-cases.html#single-html)
+- **技術ブログやドキュメントサイトを作る。** Go ならライブラリをアプリに組み込み、ほかの言語なら `fhl` を呼び出します。[詳しく](use-cases.html#static-site-builds)
+- **コードの配色を、自分のビルドやテンプレートで使う。** `fhl --print-css > highlight.css` で、テーマの CSS だけを書き出せます。[詳しく](themes.html)
+- **自前のビルドで変換する Markdown の、コードブロックだけに色を付ける。** `fhl --code-blocks page.md` は、色を付けたコードブロックを 1 つにつき 1 行の JSON で書き出します。[詳しく](cli.html#code-blocks-only)
+- **フォルダーを簡単な静的サイトにする。** `fhl --static-site -o dist/ docs/` で、そのままブラウザーで開けるページを作れます。見出しには id が付き、ページ間のリンクはつながり、独自のスタイルを書き足せるスタイルシートが 1 つ付きます。このサイトも、この方法で CI でビルドしています。[詳しく](use-cases.html#a-documentation-site)
+- **大量の Markdown を一度に変換する。** `fhl -o dist/ docs/` なら、フォルダー全体を 1 回で変換します。[詳しく](use-cases.html#convert-a-folder)
+- **AI エージェントに文書を公開させる。** AI が Markdown を書き、`fhl` が HTML に変換し、AI がスタイルを整えます。`--json` を付けると、結果をプログラムで読める形で返します。[詳しく](cli.html#ai-agents)
+- **CI で文書をチェックする。** `fhl --check --strict docs/` は、言語名のないコードブロックや、`fhl` が色を付けられない言語のコードブロックがあると失敗します。[詳しく](use-cases.html#check-in-ci)
+- **ソースコードを色付きの HTML にする。** `fhl main.go` [詳しく](use-cases.html#code-files)
+- **そのまま開ける HTML ファイルを 1 つ作る。** `fhl --single-html README.md` [詳しく](use-cases.html#single-html)
 
 </div>
 
@@ -105,7 +105,7 @@ err := markdown.NewConverter().Convert(src, w)
 入りません。`go get github.com/toshi-kuji/fasthighlight` はモジュール全体を 1 つの zip でダウンロードしますが、Go がコンパイルするのは import したパッケージだけです。`fhl` は `main` パッケージなので、import できません。
 
 **使っていない言語も、自分のプログラムに入りますか？**
-入るのは import した言語だけです。`lang/all` はすべての言語を登録し、`lang/golang` などは 1 言語ずつ登録します。[言語の選び方](../library.html#choose-the-languages)
+入るのは import した言語だけです。`lang/all` はすべての言語を登録し、`lang/golang` などは 1 言語ずつ登録します。[言語の選び方](library.html#choose-the-languages)
 
 **goldmark と一緒に使えますか？**
 使えます。自分で用意した goldmark に、`markdown.Extension` を追加してください。`goldmark.New(goldmark.WithExtensions(extension.GFM, &markdown.Extension{}))`
@@ -131,9 +131,9 @@ err := markdown.NewConverter().Convert(src, w)
 
 ## 速さ
 
-対応している言語ごとに手書きのトークナイザーがあり、各位置で正規表現の文法を試す代わりに、コードを 1 文字ずつ読んでいきます。共通の文法で多くの言語に対応するより、速さを選んだということです。[仕組みと、そのために諦めたこと](../compatibility.html#why-it-is-fast)
+対応している言語ごとに手書きのトークナイザーがあり、各位置で正規表現の文法を試す代わりに、コードを 1 文字ずつ読んでいきます。共通の文法で多くの言語に対応するより、速さを選んだということです。[仕組みと、そのために諦めたこと](compatibility.html#why-it-is-fast)
 
-下の数値は、私たちが自分で測ったものです。差が出る場面と出ない場面は、[速さが効く場面](../use-cases.html#when-the-speed-matters)を見てください。自分の文書で試すなら、`fhl` を実行してみてください。最後にファイルの数とかかった時間を表示します（例: `fhl: 128 files, 412 code blocks (3 uncolored) in 0.21s`）。
+下の数値は、私たちが自分で測ったものです。差が出る場面と出ない場面は、[速さが効く場面](use-cases.html#when-the-speed-matters)を見てください。自分の文書で試すなら、`fhl` を実行してみてください。最後にファイルの数とかかった時間を表示します（例: `fhl: 128 files, 412 code blocks (3 uncolored) in 0.21s`）。
 
 ### Markdown の文書全体の変換
 
@@ -174,7 +174,7 @@ fasthighlight が対応している言語は <!-- LANG-COUNT --> 個です。
 
 <!-- LANGS -->
 
-言語の名前、エイリアス、ファイル名のパターンは [Chroma](https://github.com/alecthomas/chroma) と同じです。ハイライトは Chroma 2.27.0 に合わせていて、[いくつかの点は意図して直しています](../compatibility.html)。
+言語の名前、エイリアス、ファイル名のパターンは [Chroma](https://github.com/alecthomas/chroma) と同じです。ハイライトは Chroma 2.27.0 に合わせていて、[いくつかの点は意図して直しています](compatibility.html)。
 
 プレーンテキストと指定したコードブロック（`text`、`plaintext`、`plain`、`no-highlight`。Chroma のプレーンテキストのレキサーの名前です）は、色を付けずにエスケープします。もともと色を付けないことを求めているので、色が付かなかったブロックとしては報告しません。コマンドの出力やログなど、そのままにしておきたいものには ` ```text ` と書いてください。
 
@@ -184,13 +184,11 @@ fasthighlight が対応している言語は <!-- LANG-COUNT --> 個です。
 
 ## ほかのページ
 
-ほかのページは、今のところ英語だけです。
-
-- [コマンド `fhl`](../cli.html): インストール、入力と出力、オプション、AI エージェント。リファレンスは `fhl --help`。
-- [ライブラリ](../library.html): 2 つのパッケージ、変換、ハイライト、言語。リファレンスは [pkg.go.dev](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight)。
-- [使い方の例](../use-cases.html): よくある作業で実行するもの。
-- [テーマと CSS](../themes.html): 配色のテーマ、CSS 変数、トークンのクラス。
-- [Chroma との互換性](../compatibility.html): Chroma と同じところ、変えたところ、速い理由。
+- [コマンド `fhl`](cli.html): インストール、入力と出力、オプション、AI エージェント。リファレンスは `fhl --help`。
+- [ライブラリ](library.html): 2 つのパッケージ、変換、ハイライト、言語。リファレンスは [pkg.go.dev](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight)。
+- [使い方の例](use-cases.html): よくある作業で実行するもの。
+- [テーマと CSS](themes.html): 配色のテーマ、CSS 変数、トークンのクラス。
+- [Chroma との互換性](compatibility.html): Chroma と同じところ、変えたところ、速い理由。
 
 このサイトは、Markdown から `fhl` で作っています。リリースのたびに [GitHub Actions のワークフロー](https://github.com/toshi-kuji/fasthighlight/blob/main/.github/workflows/pages.yml)が[ビルドスクリプト](https://github.com/toshi-kuji/fasthighlight/blob/main/website/build.sh)を実行して、GitHub Pages に公開します。コードブロックの色付けも fasthighlight です。ソースは [GitHub](https://github.com/toshi-kuji/fasthighlight/tree/main/website) で見られます。
 
