@@ -170,7 +170,7 @@ err := markdown.NewConverter().Convert(src, w)
 
 ## 対応言語
 
-fasthighlight が対応している言語は <!-- LANG-COUNT --> 個です。
+fasthighlight は <!-- LANG-COUNT --> 言語に対応しています。
 
 <!-- LANGS -->
 

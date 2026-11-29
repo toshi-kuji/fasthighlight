@@ -68,6 +68,7 @@ mkdir -p "$src/assets"
 cp "$root"/website/*.md "$src/"
 if [ -d "$root/website/ja" ]; then
 	mkdir -p "$src/ja"
+	shopt -s nullglob
 	for f in "$root"/website/ja/*.md; do
 		if [ ! -f "$root/website/$(basename "$f")" ]; then
 			echo "build.sh: website/ja/$(basename "$f") has no English page website/$(basename "$f")" >&2
@@ -75,6 +76,7 @@ if [ -d "$root/website/ja" ]; then
 		fi
 		cp "$f" "$src/ja/"
 	done
+	shopt -u nullglob
 fi
 cp "$root/assets/logo-light.webp" "$root/assets/logo-dark.webp" "$src/assets/"
 
@@ -477,10 +479,13 @@ for path, p in sorted(pages.items()):
         u = urlsplit(href)
         if u.scheme or u.netloc:
             continue
+        where = f"{os.path.relpath(path, out)}: {href}"
+        if u.path.startswith("/"):
+            broken.append(f"{where} (root-relative link)")
+            continue
         target = os.path.normpath(os.path.join(os.path.dirname(path), unquote(u.path))) if u.path else path
         if os.path.isdir(target):
             target = os.path.join(target, "index.html")
-        where = f"{os.path.relpath(path, out)}: {href}"
         if not os.path.exists(target):
             broken.append(f"{where} (no such file)")
         elif u.fragment and target in pages and unquote(u.fragment) not in pages[target].ids:

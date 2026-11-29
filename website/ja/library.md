@@ -156,7 +156,7 @@ c := markdown.NewConverter()
 doc := c.Parse("page.md", src)
 for _, b := range c.CodeBlocks(doc) {
 	// b.Line, b.Lang: ブロックの位置と言語名
-	// b.Open + b.Code + b.Close: Render が書き出すのと同じ HTML。<code> の中に入るのは b.Code だけ
+	// b.Open + b.Code + b.Close: Render が書き出すのと同じ HTML。b.Code だけなら <code> の中に入る部分
 	// b.Colored, b.Reason: 色が付いたかどうかと、付かなかった理由（no-language, plain, not-built-in, unsupported）
 }
 ```
@@ -186,7 +186,7 @@ for _, b := range c.CodeBlocks(markdown.NewDocument("page.md", src, root)) {
 - 色を付けるコードが合計で 32 KB を超えている。
 - ブロックの数が、言語ごとに必要な数以上ある。必要な数は、`ParallelHint` が `HintHeavy` の言語（CSS を含むプログラミング言語）では 3 個、それ以外（JSON、YAML、HTML、Markdown など）では 4 個。
 
-この条件を満たさないときは、ゴルーチンを起動するコストのほうが、並列にして得られる時間より大きくなります。この判断を変えるには、`Converter` か `Extension` の `Parallelism` に `ParallelNever` か `ParallelAlways` を設定します。
+この条件を満たさないときは、ゴルーチンを起動するコストのほうが、並列にして縮まる時間より大きくなります。この判断を変えるには、`Converter` か `Extension` の `Parallelism` に `ParallelNever` か `ParallelAlways` を設定します。
 
 独自の言語を登録するなら、[`ParallelHint`](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight#ParallelHint) も同じ基準で設定してください。ハイライトに手間がかかる言語（プログラミング言語）なら `HintHeavy`、それ以外なら `HintLight` です。迷ったら指定しないでおきます（`HintDefault` となり、`HintLight` と同じに扱います）。
 

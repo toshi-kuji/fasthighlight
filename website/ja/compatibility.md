@@ -28,7 +28,7 @@ Chroma は基準であって、そっくり写す対象ではありません。C
 | テンプレートリテラルの `${ … }` の中の `{}`（TypeScript、JavaScript、react (JSX)、HTML の `<script>`） | 最初の `}` で `${ … }` が終わるので、その後ろが文字列に見える | 波かっこの数を数える |
 | TypeScript の JSX（`<div …>`） | `<` の後に英字が続くとタグになるので、`Map<string, number>` や `a<b` がタグになり、その後ろにエラーが続くこともある | タグとして扱わない（`<` は演算子） |
 | TypeScript と react (JSX) のテンプレートリテラルにある `\n` などのエスケープ | `\` がエラーになる | JavaScript と同じく、文字列の色 |
-| 型の位置にある型の名前（Go、TypeScript、Java、C#、Kotlin、Rust、Swift、Python、PHP） | 型の色が付くのは `string` や `int` などの組み込み型だけで、自分で定義した型（`User`）には名前の色が付く。そのため `Map<string, User>` では、片方の型にだけ色が付く | 型の色。その言語ですでに型に使っている色と同じ。Go では、構造体のフィールドと埋め込みフィールド、`var`・`const`・`type` の宣言、引数、戻り値、レシーバー（`ctx context.Context`。パッケージは名前空間の色）。TypeScript では、型引数と戻り値の型（`Map<string, User>`、`f<User>()`、`(): User`）。Java と C# では、型引数、宣言の型、引数と戻り値の型（`List<User> xs`、`User get(…)`。C# では `new` と `as` の後も）。Kotlin では、`:` の後と型引数の中の型（`val xs: List<User>`、`): User`）。Rust では、`:` と `->` の後と `::<…>` の中の型（`Vec<User>`。`::` の前のパスは名前空間の色）。Swift では、`:`、`->`、`as`、`is` の後、`[User]`、`User?`、ジェネリクス、継承リストの中の型。Python では、型ヒント（`m: dict[str, User]`、`-> User`、行頭の `xs: list[User]`）。PHP では、引数、戻り値、プロパティの型（`?User $u`、`): A\|B`）。式はそのままにする。対象は、比較（`a < b && c > d`）、条件演算子（`c ? a : b`）、関数呼び出し、辞書や構造体のリテラル、Go の引数リストにある名前 1 つだけのもの（`func(T)`。名前とも型とも読める）。位置がはっきりしないときは、型の色を付けない |
+| 型の位置にある型の名前（Go、TypeScript、Java、C#、Kotlin、Rust、Swift、Python、PHP） | 型の色が付くのは `string` や `int` などの組み込み型だけで、自分で定義した型（`User`）には名前の色が付く。そのため `Map<string, User>` では、片方の型にだけ色が付く | 型の色。その言語ですでに型に使っている色と同じ。Go では、構造体のフィールドと埋め込みフィールド、`var`・`const`・`type` の宣言、引数、戻り値、レシーバー（`ctx context.Context`。パッケージは名前空間の色）。TypeScript では、型引数と戻り値の型（`Map<string, User>`、`f<User>()`、`(): User`）。Java と C# では、型引数、宣言の型、引数と戻り値の型（`List<User> xs`、`User get(…)`。C# では `new` と `as` の後も）。Kotlin では、`:` の後と型引数の中の型（`val xs: List<User>`、`): User`）。Rust では、`:` と `->` の後と `::<…>` の中の型（`Vec<User>`。`::` の前のパスは名前空間の色）。Swift では、`:`、`->`、`as`、`is` の後、`[User]`、`User?`、ジェネリクス、継承リストの中の型。Python では、型ヒント（`m: dict[str, User]`、`-> User`、行頭の `xs: list[User]`）。PHP では、引数、戻り値、プロパティの型（`?User $u`、`): A\|B`）。式はそのままにする（比較（`a < b && c > d`）、条件演算子（`c ? a : b`）、関数呼び出し、辞書や構造体のリテラル、Go の引数リストにある名前 1 つだけのもの（`func(T)`。名前とも型とも読める）など）。位置がはっきりしないときは、型の色を付けない |
 | Rust で `:` や `->` の直後にあるキーワード（`x: &mut T` の `mut`、`'a: loop` の `loop`） | 型の色 | キーワードの色 |
 | 現在の Swift の標準ライブラリの名前（`Codable`、`Identifiable`、`Sendable`、`Error`、`Collection` など） | Chroma の組み込みの名前の一覧は Swift 1 と 2 のもの。`Hashable` と `Int` は組み込みだが、`Codable` と `Identifiable` は違うので、`struct Task: Identifiable, Codable, Hashable` では `Hashable` だけが別の色になる | これらにも組み込みの色を付ける。プログラムが自分の型の名前にもよく使う一般的な単語（`Task`、`Result`）は除く |
 | TypeScript、Swift、Ruby で、ASCII 以外の文字で始まる名前 | エラーの色 | 名前の色 |
@@ -40,7 +40,7 @@ Chroma は基準であって、そっくり写す対象ではありません。C
 | C++ の生文字列リテラル（`R"(…)"`） | ルールがほとんど一致しないので、`R` が名前に、残りが普通の文字列になる | 生文字列リテラルとして扱う |
 | Python の docstring（行頭の `"""…"""`） | ルールがほとんど一致しないので、普通の文字列の色になる | docstring の色 |
 | PHP の `<?php` と `?>` | `<?` が演算子、`php` が名前になり、`?>` の後はすべてエラーになる | `<?php` と `?>` にプリプロセッサーの色を付け、`?>` から次の `<?` までのテキストは HTML として読む |
-| Markdown で、`#`、`-`、`*`、`>` の直後にある改行 | 次の行が、見出し、リストの項目、引用の一部になる | その位置の改行は数えない |
+| Markdown で、`#`、`-`、`*`、`>` の直後にある改行 | 次の行が、見出し、リストの項目、引用の一部になる | その位置の改行は区切りに含めない |
 | Markdown で、行頭やリストの項目の先頭にある強調（`**Note**: …`、`- **a** b`） | 強調にならない | 強調にする |
 | Markdown の中のコードブロック | Chroma のどの言語でも色を付ける | 登録されている言語でだけ色を付ける |
 | 改行が `\r` だけの、Markdown のフロントマター | 改行を正規化する前に見つける | ほかと同じく、正規化した後に見つける |

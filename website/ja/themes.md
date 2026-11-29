@@ -71,11 +71,13 @@ pre.highlight .nf { color: var(--highlight-function); }
 
 ## CSS 変数
 
+説明は `fhl` が書き出す `highlight.css` のコメントそのままです。
+
 <!-- CSS-VARS -->
 
 ## トークンのクラス
 
-クラス名は Pygments、Chroma、Rouge と同じ短い名前なので、それらのために書いた CSS もほとんどそのまま使えます。
+クラス名は Pygments、Chroma、Rouge と同じ短い名前なので、それらのために書いた CSS もほとんどそのまま使えます。意味の列は `fhl` が書き出す `highlight.css` のコメントそのままです。
 
 <!-- TOKEN-CLASSES -->
 

@@ -164,7 +164,7 @@ code { font-family: var(--site-mono); font-size: 0.875em; }
 /* In tables, break-word lets a column shrink to one character, splitting even short code such as `light`
    letter by letter (more so next to Japanese, where a line can break between any two characters).
    overflow-wrap breaks code only when it would overflow, without making the column that narrow. */
-td > code { word-break: normal; overflow-wrap: break-word; }
+td code { word-break: normal; overflow-wrap: break-word; }
 pre.highlight {
   padding: 0.9rem 1.1rem;
   border: 1px solid var(--site-line);
