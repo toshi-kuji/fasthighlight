@@ -137,32 +137,33 @@ err := markdown.NewConverter().Convert(src, w)
 
 ### Markdown の文書全体の変換
 
-| 実装 | `input.md`（30 KB、コードブロック 6 個） | `multilang.md`（25 KB、コードブロック 25 個。24 言語で 1 個ずつと、プレーンテキスト 1 個） |
+| 実装 | `input.md`（30 KB、コードブロック 6 個） | `multilang.md`（40 KB、コードブロック 35 個。対応している 34 言語で 1 個ずつと、プレーンテキスト 1 個） |
 | --- | --- | --- |
-| fasthighlight | 0.46〜0.51 ms | 1.06〜1.12 ms |
-| Chroma（全言語） | 3.37〜3.43 ms | 30.0〜30.2 ms |
-| Node: markdown-it + highlight.js | 2.06〜2.19 ms | 6.89〜7.26 ms |
-| Node: markdown-it + Shiki | 6.03〜7.00 ms | 51.3〜52.9 ms |
+| fasthighlight | 0.90〜0.96 ms | 1.98〜2.05 ms |
+| Chroma（全言語） | 5.59〜5.61 ms | 54.5〜57.6 ms |
+| Node: markdown-it + highlight.js | 2.40〜2.52 ms | 23.4〜23.6 ms |
+| Node: markdown-it + Shiki | 9.66〜9.77 ms | 83.7〜85.0 ms |
 
 - **測ったもの:** Markdown の文書を、コードブロックをハイライトした HTML に変換する時間です。初期化後（ウォーム）の、1 回の変換あたりの中央値で、各セルは 2 回測った値の範囲です。
-- **入力:** [`input.md`](https://github.com/toshi-kuji/fasthighlight/blob/main/testdata/input.md) と [`multilang.md`](https://github.com/toshi-kuji/fasthighlight/blob/main/testdata/multilang.md)。数値を時期をまたいで比べられるように、どちらも作ったとき（2026 年 11 月 4 日）のまま残しています。そのため `multilang.md` にあるのは当時対応していた 24 言語で、その後に追加した 10 言語（Bash Session、Docker、GraphQL、HTTP、INI、Makefile、PowerShell、Protocol Buffer、SCSS、react）は入っていません。
-- **環境:** 2026 年 11 月 13 日、v0.7.2、4 コアのクラウドマシン、Go 1.27.4、Node 22.23.4。
+- **入力:** 設計の提案書の [`input.md`](https://github.com/toshi-kuji/fasthighlight/blob/main/testdata/input.md) と、開発者向けガイドの [`multilang.md`](https://github.com/toshi-kuji/fasthighlight/blob/main/testdata/multilang.md)。どちらも架空のプロジェクトについての英語の文書です。2026 年 11 月 29 日に以前の文書から入れ替えたので、それより前の数値とは比べられません。これからは、数値を時期をまたいで比べられるように、このまま残します（`multilang.md` にあるのは、その日の時点で対応していた言語です）。
+- **環境:** 2026 年 11 月 29 日、v0.7.2、4 コアのクラウドマシン、Go 1.27.4、Node 26.13.1。
 - **注意:** 実装によって色分けの細かさが違うので、同じ出力どうしではなく、変換全体を比べています。自分で測る方法は [docs/benchmark.md](https://github.com/toshi-kuji/fasthighlight/blob/main/docs/benchmark.md) にあります。
 
 ### コードのハイライトだけ
 
 | | fasthighlight | syntect | giallo |
 | --- | --- | --- | --- |
-| 3 つとも対応しているスニペット 21 個（ウォーム、合計） | 約 0.55 ms | 約 15 ms | 約 27 ms |
-| fasthighlight と giallo が対応しているスニペット 27 個（ウォーム、合計） | 約 0.73 ms | - | 約 34 ms |
-| 初期化 | - | 約 0.6 ms | 約 35 ms |
-| 各言語を初めて使うとき（合計） | 約 2.2 ms | 約 71 ms | 約 530 ms |
+| 3 つとも対応しているスニペット 22 個（ウォーム、合計） | 約 0.85 ms | 約 24 ms | 約 39 ms |
+| fasthighlight と giallo が対応しているスニペット 37 個（ウォーム、合計） | 約 1.4 ms | - | 約 63 ms |
+| 初期化 | - | 約 0.7 ms | 約 45 ms |
+| 3 つとも対応している 21 言語を、それぞれ初めて使うとき（合計） | 約 1.5 ms | 約 96 ms | 約 510 ms |
+| fasthighlight と giallo が対応している 34 言語を、それぞれ初めて使うとき（合計） | 約 2.9 ms | - | 約 910 ms |
 
 - **測ったもの:** コードのスニペット 1 つを、クラス付きの HTML にする時間です（ハイライトと HTML の書き出し）。Markdown の解析は含まず、1 スレッドで測りました。syntect と giallo は、Rust で書かれたハイライトのライブラリです。
-- **入力:** `multilang.md` と `input.md` のコードブロック 27 個（`text` を除く）。それぞれ約 350〜1,350 バイトで、言語は同じ 24 言語です。
+- **入力:** `multilang.md` と `input.md` のコードブロック 37 個（`text` を除く）。それぞれ約 440〜1,330 バイトで、言語は対応している 34 言語です。言語を初めて使うときの時間は、新しいプロセスでその言語の最初のスニペットをハイライトした時間です。
 - **出力:** fasthighlight は `Highlight`、syntect は `ClassedHTMLGenerator`（`ClassStyle::Spaced`）、giallo は `css_class_prefix` を指定した `HtmlRenderer`。3 つともクラスを書き出します。
-- **環境:** 2026 年 11 月 13 日、v0.7.2、4 コアのクラウドマシン、Go 1.27.4、Rust 1.97.0（リリースビルド）、syntect 5.3.0、giallo 0.5.2。スニペットごとに 200 回の実行を 9 ラウンド行った中央値です。3 つを同じセッションで 3 回ずつ交互に実行し、測定全体を 2 回行いました。
-- **注意:** 出力は細部が違います（`<span>` の数は言語によってどちらが多いこともあり、色分けも 3 つで違います）。syntect の標準の文法には、TypeScript、TOML、Kotlin、Swift がありません。giallo は 220 以上の言語に対応していて、fasthighlight よりずっと多くの言語を扱えます。測ったのは小さなスニペットだけです。測定のコードは私たちが自分で書いたもので、各ライブラリを作者の推奨どおりに使えているかは確かめていません。
+- **環境:** 2026 年 11 月 29 日、v0.7.2、4 コアのクラウドマシン、Go 1.27.4、Rust 1.100.1（リリースビルド）、syntect 5.3.0、giallo 0.5.2。スニペットごとに 200 回の実行を 9 ラウンド行った中央値です。3 つを同じセッションで 3 回ずつ交互に実行し、測定全体を 2 回行いました。測定のコードはリポジトリにあります（[`scripts/bench-highlight.sh`](https://github.com/toshi-kuji/fasthighlight/blob/main/scripts/bench-highlight.sh)）。
+- **注意:** 出力は細部が違います（`<span>` の数は言語によってどちらが多いこともあり、色分けも 3 つで違います）。syntect の標準の文法には、Bash Session、Docker、GraphQL、HTTP、INI、Kotlin、PowerShell、Protocol Buffer、SCSS、Swift、TOML、TypeScript、react がありません。giallo は 220 以上の言語に対応していて、fasthighlight よりずっと多くの言語を扱えます。測ったのは小さなスニペットだけです。測定のコードは私たちが自分で書いたもので、各ライブラリを作者の推奨どおりに使えているかは確かめていません。
 
 </div>
 

@@ -5,11 +5,13 @@ How the speed numbers in the README and on the documentation site were measured,
 ## What you need
 
 - Go 1.25 or later (`go 1.25` in `bench/go.mod` and `compat/go.mod`, because Chroma 2.27.0 needs it; if your Go is older, the `go` command fetches a newer toolchain). fasthighlight itself needs Go 1.25 or later (goldmark v2 needs it).
-- To measure the comparison implementations too: Node 22 or later, and npm.
+- To measure the comparison implementations too: Node 22 or later, and npm. To compare highlighting code alone with syntect and giallo: Rust (cargo).
 - An input Markdown document. There are three:
-  - `testdata/input.md` (the default): about 30 KB, 350 lines, 6 code blocks (2 TypeScript, 1 JavaScript, 3 plain text).
-  - `testdata/multilang.md`: about 25 KB, 25 code blocks (one in each of the 24 languages supported when it was made, on Nov 4, 2026, and one plain text). It is kept as it is, so that the numbers can be compared over time; the 10 languages added since (Bash Session, Docker, GraphQL, HTTP, INI, Makefile, PowerShell, Protocol Buffer, SCSS and react) are not in it.
-  - A large document: `scripts/make-large.sh > bench-bin/large.md` concatenates the two above, alternately, 5 times (about 270 KB, 155 code blocks).
+  - `testdata/input.md` (the default): an English design proposal for a made-up project, about 30 KB, 350 lines, 6 code blocks (2 TypeScript, 1 JavaScript, 3 plain text).
+  - `testdata/multilang.md`: an English developer guide for a made-up service, about 40 KB, 35 code blocks (one in each of the 34 languages supported on Nov 29, 2026, and one plain text).
+  - A large document: `scripts/make-large.sh > bench-bin/large.md` concatenates the two above, alternately, 5 times (about 350 KB, 205 code blocks).
+
+  Both documents replaced earlier ones (in Japanese, with 24 languages) on Nov 29, 2026, so numbers measured before then are not comparable. From now on they are kept as they are, so that the numbers can be compared over time; languages added later are not in `multilang.md`.
 
 ## Measure everything at once
 
@@ -50,6 +52,25 @@ To see Chroma's initialization cost:
 cd bench && go build -o ../bench-bin/chroma-init ./chroma-init
 GODEBUG=inittrace=1 ../bench-bin/chroma-init 2>&1 | grep chroma
 ```
+
+## Highlighting code only: syntect and giallo
+
+The comparison with syntect and giallo, two highlighting libraries written in Rust, highlights single code snippets into HTML with classes, without Markdown, on one thread:
+
+```sh
+scripts/bench-highlight.sh                     # the code blocks of testdata/multilang.md and testdata/input.md
+scripts/bench-highlight.sh path/to/other.md    # other documents
+```
+
+| Directory | What it is |
+| --- | --- |
+| `cmd/bench-highlight` | fasthighlight (`Highlight`) |
+| `bench/highlight-rs` | syntect 5.3.0 (`ClassedHTMLGenerator` with `ClassStyle::Spaced`, the default syntaxes) and giallo 0.5.2 (`HtmlRenderer` with `css_class_prefix`, the built-in grammars), in Rust; a Cargo project, not part of the Go modules |
+
+- **The snippets:** every fenced code block of the documents except `text`, read by the same rules in Go and in Rust. A snippet counts for a library only if the library has a grammar for its language; `LANGS` in `bench/highlight-rs/src/main.rs` lists the grammar used for each info string.
+- **Warm:** for each snippet, 20 runs to warm up, then 9 rounds of 200 runs; the median time per run of the rounds. The three are run in turn, three times each, and the summary gives the median of the three totals, for the snippets all three support and for those fasthighlight and giallo support.
+- **First use:** each program in a new process, 3 times: the time to initialize (syntect loads its syntaxes, giallo its registry), then of highlighting each snippet once, in order. The summary adds up the first snippet of each language.
+- The raw results (one line of JSON per snippet) go to `bench-bin/highlight/`.
 
 ## Go benchmarks
 

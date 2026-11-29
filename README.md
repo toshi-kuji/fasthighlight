@@ -6,7 +6,7 @@ fasthighlight is fast syntax highlighting written in Go, without regular express
 
 ✨ Try it in your browser: [the demo](https://toshi-kuji.github.io/fasthighlight/demo/) (a WebAssembly build made only for the demo; fasthighlight does not ship one).
 
-- **Fast.** In our measurements (v0.7.2), converting a Markdown document was about 4 to 7 times as fast as Node with markdown-it and highlight.js, and about 7 to 28 times as fast as Chroma with all its languages ([numbers](#speed)).
+- **Fast.** In our measurements (v0.7.2), converting a Markdown document was about 2.5 to 12 times as fast as Node with markdown-it and highlight.js, and about 6 to 29 times as fast as Chroma with all its languages ([numbers](#speed)).
 - **Two ways in.** Go packages for Go programs (`markdown` adds highlighting to goldmark; `fasthighlight` highlights code on its own), and the `fhl` command for everything else (static site builds in other languages, CI, AI agents).
 - **Small dependency footprint.** The highlighting package has no dependencies outside the standard library. The `markdown` package depends only on goldmark.
 - **Plain HTML and CSS.** Code blocks become `<pre class="highlight">` with short, widely used token classes (`k`, `s`, `nf`, … as in Pygments, Chroma and Rouge). The output is the same for the same input, byte for byte.
@@ -173,16 +173,16 @@ The changes fix Chroma bugs and behavior that gets in the way of readers, such a
 
 ## Speed
 
-Warm conversion of a whole Markdown document (median time per conversion, after initialization; the range over two runs of the measurement), measured on Nov 13, 2026, with v0.7.2, on a 4-core cloud machine with Go 1.27.4 and Node 22.23.4:
+Warm conversion of a whole Markdown document (median time per conversion, after initialization; the range over two runs of the measurement), measured on Nov 29, 2026, with v0.7.2, on a 4-core cloud machine with Go 1.27.4 and Node 26.13.1:
 
-| Implementation | `input.md` (30 KB, 6 code blocks) | `multilang.md` (25 KB, 25 code blocks: one in each of 24 languages, and one plain text) |
+| Implementation | `input.md` (30 KB, 6 code blocks) | `multilang.md` (40 KB, 35 code blocks: one in each of the 34 supported languages, and one plain text) |
 | --- | --- | --- |
-| fasthighlight | 0.46–0.51 ms | 1.06–1.12 ms |
-| Chroma (all languages) | 3.37–3.43 ms | 30.0–30.2 ms |
-| Node: markdown-it + highlight.js | 2.06–2.19 ms | 6.89–7.26 ms |
-| Node: markdown-it + Shiki | 6.03–7.00 ms | 51.3–52.9 ms |
+| fasthighlight | 0.90–0.96 ms | 1.98–2.05 ms |
+| Chroma (all languages) | 5.59–5.61 ms | 54.5–57.6 ms |
+| Node: markdown-it + highlight.js | 2.40–2.52 ms | 23.4–23.6 ms |
+| Node: markdown-it + Shiki | 9.66–9.77 ms | 83.7–85.0 ms |
 
-Both documents are in [`testdata/`](testdata/). They are kept as they were made (Nov 4, 2026), so that the numbers can be compared over time: `multilang.md` has the 24 languages supported then, not the 10 added since (Bash Session, Docker, GraphQL, HTTP, INI, Makefile, PowerShell, Protocol Buffer, SCSS and react). The implementations color code at different levels of detail, so the numbers compare whole conversions, not identical output. To measure them yourself, including cold starts and a 270 KB document, see [docs/benchmark.md](docs/benchmark.md).
+Both documents are in [`testdata/`](testdata/): an English design proposal and an English developer guide, both for made-up projects. They replaced the earlier documents on Nov 29, 2026, so numbers from before then are not comparable; from now on they are kept as they are, so that the numbers can be compared over time (`multilang.md` has the languages supported on that day). The implementations color code at different levels of detail, so the numbers compare whole conversions, not identical output. To measure them yourself, including cold starts and a 270 KB document, see [docs/benchmark.md](docs/benchmark.md).
 
 ## Documentation
 
