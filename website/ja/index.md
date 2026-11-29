@@ -18,7 +18,7 @@ AI エージェントに任せるなら、次の文を貼り付けてくださ�
 https://github.com/toshi-kuji/fasthighlight/releases/latest から fhl をインストールして、`fhl --help` を実行して。
 ```
 
-[AI エージェントで使う方法](cli.html#with-an-ai-agent)
+[AI エージェントで使う方法](cli.html#ai-エージェントでインストールする)
 
 [GitHub](https://github.com/toshi-kuji/fasthighlight) · [目次](contents.html) · [✨デモ](../demo/)
 
@@ -67,15 +67,15 @@ err := markdown.NewConverter().Convert(src, w)
 
 ## できること
 
-- **技術ブログやドキュメントサイトを作る。** Go ならライブラリをアプリに組み込み、ほかの言語なら `fhl` を呼び出します。[詳しく](use-cases.html#static-site-builds)
+- **技術ブログやドキュメントサイトを作る。** Go ならライブラリをアプリに組み込み、ほかの言語なら `fhl` を呼び出します。[詳しく](use-cases.html#静的サイトのビルド)
 - **コードの配色を、自分のビルドやテンプレートで使う。** `fhl --print-css > highlight.css` で、テーマの CSS だけを書き出せます。[詳しく](themes.html)
-- **自前のビルドで変換する Markdown の、コードブロックだけに色を付ける。** `fhl --code-blocks page.md` は、色を付けたコードブロックを 1 つにつき 1 行の JSON で書き出します。[詳しく](cli.html#code-blocks-only)
-- **フォルダーを簡単な静的サイトにする。** `fhl --static-site -o dist/ docs/` で、そのままブラウザーで開けるページを作れます。見出しには id が付き、ページ間のリンクはつながり、独自のスタイルを書き足せるスタイルシートが 1 つ付きます。このサイトも、この方法で CI でビルドしています。[詳しく](use-cases.html#a-documentation-site)
-- **大量の Markdown を一度に変換する。** `fhl -o dist/ docs/` なら、フォルダー全体を 1 回で変換します。[詳しく](use-cases.html#convert-a-folder)
-- **AI エージェントに文書を公開させる。** AI が Markdown を書き、`fhl` が HTML に変換し、AI がスタイルを整えます。`--json` を付けると、結果をプログラムで読める形で返します。[詳しく](cli.html#ai-agents)
-- **CI で文書をチェックする。** `fhl --check --strict docs/` は、言語名のないコードブロックや、`fhl` が色を付けられない言語のコードブロックがあると失敗します。[詳しく](use-cases.html#check-in-ci)
-- **ソースコードを色付きの HTML にする。** `fhl main.go` [詳しく](use-cases.html#code-files)
-- **そのまま開ける HTML ファイルを 1 つ作る。** `fhl --single-html README.md` [詳しく](use-cases.html#single-html)
+- **自前のビルドで変換する Markdown の、コードブロックだけに色を付ける。** `fhl --code-blocks page.md` は、色を付けたコードブロックを 1 つにつき 1 行の JSON で書き出します。[詳しく](cli.html#コードブロックだけを書き出す)
+- **フォルダーを簡単な静的サイトにする。** `fhl --static-site -o dist/ docs/` で、そのままブラウザーで開けるページを作れます。見出しには id が付き、ページ間のリンクはつながり、独自のスタイルを書き足せるスタイルシートが 1 つ付きます。このサイトも、この方法で CI でビルドしています。[詳しく](use-cases.html#ドキュメントサイト)
+- **大量の Markdown を一度に変換する。** `fhl -o dist/ docs/` なら、フォルダー全体を 1 回で変換します。[詳しく](use-cases.html#フォルダーを変換する)
+- **AI エージェントに文書を公開させる。** AI が Markdown を書き、`fhl` が HTML に変換し、AI がスタイルを整えます。`--json` を付けると、結果をプログラムで読める形で返します。[詳しく](cli.html#ai-エージェント)
+- **CI で文書をチェックする。** `fhl --check --strict docs/` は、言語名のないコードブロックや、`fhl` が色を付けられない言語のコードブロックがあると失敗します。[詳しく](use-cases.html#ci-でチェックする)
+- **ソースコードを色付きの HTML にする。** `fhl main.go` [詳しく](use-cases.html#ソースコードのファイル)
+- **そのまま開ける HTML ファイルを 1 つ作る。** `fhl --single-html README.md` [詳しく](use-cases.html#1-つの-html-ファイル)
 
 </div>
 
@@ -105,7 +105,7 @@ err := markdown.NewConverter().Convert(src, w)
 入りません。`go get github.com/toshi-kuji/fasthighlight` はモジュール全体を 1 つの zip でダウンロードしますが、Go がコンパイルするのは import したパッケージだけです。`fhl` は `main` パッケージなので、import できません。
 
 **使っていない言語も、自分のプログラムに入りますか？**
-入るのは import した言語だけです。`lang/all` はすべての言語を登録し、`lang/golang` などは 1 言語ずつ登録します。[言語の選び方](library.html#choose-the-languages)
+入るのは import した言語だけです。`lang/all` はすべての言語を登録し、`lang/golang` などは 1 言語ずつ登録します。[言語の選び方](library.html#言語を選ぶ)
 
 **goldmark と一緒に使えますか？**
 使えます。自分で用意した goldmark に、`markdown.Extension` を追加してください。`goldmark.New(goldmark.WithExtensions(extension.GFM, &markdown.Extension{}))`
@@ -131,9 +131,9 @@ err := markdown.NewConverter().Convert(src, w)
 
 ## 速さ
 
-対応している言語ごとに手書きのトークナイザーがあり、各位置で正規表現の文法を試す代わりに、コードを 1 文字ずつ読んでいきます。共通の文法で多くの言語に対応するより、速さを選んだということです。[仕組みと、そのために諦めたこと](compatibility.html#why-it-is-fast)
+対応している言語ごとに手書きのトークナイザーがあり、各位置で正規表現の文法を試す代わりに、コードを 1 文字ずつ読んでいきます。共通の文法で多くの言語に対応するより、速さを選んだということです。[仕組みと、そのために諦めたこと](compatibility.html#速い理由)
 
-下の数値は、私たちが自分で測ったものです。差が出る場面と出ない場面は、[速さが効く場面](use-cases.html#when-the-speed-matters)を見てください。自分の文書で試すなら、`fhl` を実行してみてください。最後にファイルの数とかかった時間を表示します（例: `fhl: 128 files, 412 code blocks (3 uncolored) in 0.21s`）。
+下の数値は、私たちが自分で測ったものです。差が出る場面と出ない場面は、[速さが効く場面](use-cases.html#速さが効く場面)を見てください。自分の文書で試すなら、`fhl` を実行してみてください。最後にファイルの数とかかった時間を表示します（例: `fhl: 128 files, 412 code blocks (3 uncolored) in 0.21s`）。
 
 ### Markdown の文書全体の変換
 

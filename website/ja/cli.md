@@ -22,7 +22,7 @@ https://github.com/toshi-kuji/fasthighlight/releases/latest
 そのあと `fhl --version` と `fhl --help` を実行して、次に頼むことはヘルプを見ながらやって。
 ```
 
-エージェントが結果をどう読むかは、[AI エージェント](#ai-agents)を見てください。
+エージェントが結果をどう読むかは、[AI エージェント](#ai-エージェント)を見てください。
 
 対応しているすべての言語が組み込まれています。`fhl --version` でバージョンを表示します。`fhl` とライブラリのバージョンは共通です。
 
@@ -60,7 +60,7 @@ HTML ファイルの名前は、入力の名前の拡張子を `.html` にした
 | `-o DIR/` | そのフォルダーの中。入力のフォルダー構成を保つ。`/` で終わる値か、すでにあるフォルダーなら、フォルダーとして扱う |
 | `-o -` | 標準出力（入力は 1 つだけ）。本文だけの HTML で、`highlight.css` は書き出さない（`--print-css` で取り出せる）。`--single-html` を付けると、単独で開ける HTML |
 
-- `highlight.css` は、HTML を書き出すフォルダーごとに 1 回書き出し、そのフォルダーの HTML で共有します。`--single-html` や `-o -` では書き出しません。`--static-site` では、出力の最上位に 1 回だけ書き出します（[静的サイト](#a-static-site)）。
+- `highlight.css` は、HTML を書き出すフォルダーごとに 1 回書き出し、そのフォルダーの HTML で共有します。`--single-html` や `-o -` では書き出しません。`--static-site` では、出力の最上位に 1 回だけ書き出します（[静的サイト](#静的サイト)）。
 - 同じ入力からは、いつもバイト単位で同じ出力ができます。
 - 出力先のフォルダーは、入力のフォルダーの中にも置けます（`-o docs/dist/ docs/`）。入力のフォルダーを読むときに出力先のフォルダーは飛ばすので、前回の出力をもう一度変換したりコピーしたりすることはありません。
 
@@ -68,7 +68,7 @@ HTML ファイルの名前は、入力の名前の拡張子を `.html` にした
 
 `fhl` が既定で書き出すのは、`<body>` の中に入る部分だけです。`<!DOCTYPE>` も `<head>` も CSS へのリンクもありません。`highlight.css` は、自分のページやテンプレートから読み込んでください。
 
-`--single-html` を付けると、そのまま開けるファイルになります。入っているのは `<!DOCTYPE html>`、`<meta charset="utf-8">`、`<title>`（最初の見出し、なければファイル名）、`<style>` に入れた CSS だけです。`--static-site` と同じように見出しに id が付くので（[見出しの id](#what-it-does)）、目次からリンクできます。
+`--single-html` を付けると、そのまま開けるファイルになります。入っているのは `<!DOCTYPE html>`、`<meta charset="utf-8">`、`<title>`（最初の見出し、なければファイル名）、`<style>` に入れた CSS だけです。`--static-site` と同じように見出しに id が付くので（[見出しの id](#すること)）、目次からリンクできます。
 
 コードブロックは次のようになります。
 
@@ -114,7 +114,7 @@ fhl --static-site --theme light --html-lang ja -o dist/ docs/
 ### 実行する前に
 
 - **サイトに使うものは、すべて 1 つのフォルダーに入れる。** `--static-site` が受け取るフォルダーは 1 つだけです。その外にあるファイルはコピーされず、外を指すリンクや画像はサーバー上では動きません。
-- **トップページか目次のページを書く。** ナビゲーションがないので、読む人はあなたが書いたリンクをたどってページを見つけます。トップページを `index.md` という名前にすれば、`index.html` になります。
+- **トップページか目次のページを書く。** ナビゲーションは付かないので、読む人はページに書かれたリンクをたどってほかのページを見つけます。トップページを `index.md` という名前にすれば、`index.html` になります。
 - **リンク先は `.md` ファイルでも `.html` ファイルでもよい。** どちらも動きます。`.md` ファイルへのリンクは書き換えられます。
 - **生の HTML は、必要なときだけ書いて有効にする。** 既定では、Markdown の HTML タグはテキストとして表示されます。信頼できる自分のページなら、`--raw-html unsafe` を付けてください。
 - **サイトに合うコードの配色を選ぶ。** `--theme` を付けなければ、閲覧者の端末がダークモードに設定されているとき、コードブロックが暗い配色に切り替わります（`both:default`）。ライトだけのサイトなら、`--theme light` を付けてください。詳しくは[テーマと CSS](themes.html) を見てください。
@@ -152,7 +152,7 @@ fhl --static-site --theme light --html-lang ja -o dist/ docs/
 | --- | --- |
 | `-o PATH` | 書き出し先（上記） |
 | `--single-html` | CSS を `<head>` に入れ、見出しに id を付けた、単独で開ける HTML |
-| `--static-site` | フォルダー 1 つを静的サイトにする（[静的サイト](#a-static-site)） |
+| `--static-site` | フォルダー 1 つを静的サイトにする（[静的サイト](#静的サイト)） |
 | `--html-lang LANG` | `--static-site` での `<html>` の `lang`（既定は `en`） |
 | `--theme MODE:THEME` | コードの配色。`MODE` は `light`、`dark`、`both` のどれかで、`THEME` は `fhl --list-themes` にあるもの（既定は `both:default`。[テーマと CSS](themes.html) を参照） |
 | `--raw-html MODE` | `escape`（既定）、`omit`、`unsafe` のどれか |
@@ -164,7 +164,7 @@ fhl --static-site --theme light --html-lang ja -o dist/ docs/
 | `--list-langs`、`--list-themes` | 言語またはテーマの一覧を表示する（`--json` を付けると JSON） |
 | `--theme-selector MODE:SELECTOR` | `--theme both` のとき、その CSS セレクターに当てはまる部分では、端末の設定より優先して `MODE`（`light` か `dark`）の配色も使う。セレクターごとに 1 回ずつ指定する。例: `dark:':root[data-theme="dark"]'`（[テーマと CSS](themes.html)） |
 | `--no-frame` | CSS で、`pre.highlight` の背景色と文字色を指定しない |
-| `--code-blocks` | 色を付けたコードブロックだけを、1 つにつき 1 行の JSON で書き出す（[コードブロックだけを書き出す](#code-blocks-only)） |
+| `--code-blocks` | 色を付けたコードブロックだけを、1 つにつき 1 行の JSON で書き出す（[コードブロックだけを書き出す](#コードブロックだけを書き出す)） |
 | `--print-css` | 何も変換せず、`--theme` の CSS だけを標準出力に書き出す（`fhl --print-css > highlight.css`） |
 
 値は、オプションの後ろにスペースか `=` を挟んで書きます（`--theme light` と `--theme=light` は同じです）。すべてのオプションと使用例は `fhl --help` で確認できます。
@@ -219,7 +219,7 @@ fhl --code-blocks page.md
 - 入力にできるのは、Markdown ファイル、フォルダー（変換と同じく、中にある Markdown ファイル）、標準入力を表す `-` です。書き出すのはフェンスで囲んだコードブロックだけで、インデントしたコードブロックは書き出しません。
 - 要約は標準エラー出力に書き出す（`-q` で省けます）ので、標準出力には JSON だけが出ます。終了ステータスは上と同じで、`--strict` を付けると、色が付かないブロックがあれば 2 で終わります（`plain` のブロックは数えません）。
 - ファイルも CSS も書き出しません。CSS は `--print-css` で取り出してください。
-- Go から使うなら、代わりにライブラリを使ってください。[`Converter.CodeBlocks`](library.html#only-the-code-blocks) は、プログラムを起動せずに同じブロックを返します。
+- Go から使うなら、代わりにライブラリを使ってください。[`Converter.CodeBlocks`](library.html#コードブロックだけを使う) は、プログラムを起動せずに同じブロックを返します。
 - ライブラリでは、`reason` が `not-built-in`（対応しているが、パッケージを import していない言語）になることもあります。`fhl` にはすべての言語が入っているので、`fhl` では起こりません。
 
 ## AI エージェント
