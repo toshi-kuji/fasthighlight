@@ -1,972 +1,1490 @@
-# タスク管理サービス「Tasku」開発ガイド
+# Fernwick Developer Guide
 
-この文書は、タスク管理サービス「Tasku」の開発者向けのガイドである。サーバー、Webの画面、モバイルのアプリ、データの分析、運用の手順を、実際のコードとともに説明する。言語ごとに、よく使う書き方をまとめてある。
+This is the developer guide for Fernwick, a service for booking plots in community gardens and keeping them watered. It walks through the server, the web and mobile apps, the sensors in the gardens, the analytics and the day-to-day operations, with real code from the repository. Each section shows the patterns we use most in that language.
 
-## 1. 全体の構成
+## 1. Overview
 
-Taskuは、次の部品でできている。
+Fernwick is made of the following parts.
 
-| 部品 | 言語 | 役割 |
+| Part | Language | What it does |
 | --- | --- | --- |
-| APIサーバー | Go | タスクの作成、更新、検索 |
-| 通知の配信 | Rust | プッシュ通知とメールの送信 |
-| Webの画面 | TypeScript | ブラウザで動く画面 |
-| Androidのアプリ | Kotlin | Android端末のアプリ |
-| iOSのアプリ | Swift | iPhoneとiPadのアプリ |
-| 分析 | Python、R | 利用状況の集計とレポート |
-| 旧管理画面 | PHP | 社内向けの管理画面(移行中) |
+| API server | Go | Gardens, plots and bookings |
+| Notifier | Rust | Reminders by email, push and SMS |
+| Web app | TypeScript, React | Booking plots in the browser |
+| Android app | Kotlin | The app for Android phones |
+| iOS app | Swift | The app for iPhone and iPad |
+| Sensor firmware and gateway | C, C++ | Soil moisture readings from the plots |
+| Billing and partners | C#, Java | Invoices, and reports for partner councils |
+| Analytics | Python, R | Watering habits and occupancy reports |
+| Old admin pages | PHP, Ruby | Internal tools (being replaced) |
 
-> 新しい部品を足すときは、先に設計の文書を書き、レビューを受けること。
+> Before you add a new part, write a short design document and have it reviewed.
 
-## 2. 開発環境の準備
+## 2. Setting up
 
-まず、リポジトリを取得し、必要なツールを入れる。次のスクリプトは、macOSとLinuxの両方で動く。
+First, get the repository and the tools. The script below works on both macOS and Linux.
 
 ```bash
 #!/usr/bin/env bash
+# Prepare a development checkout of Fernwick.
 set -euo pipefail
 
-REPO_URL="https://example.com/tasku/tasku.git"
-WORKDIR="${HOME}/src/tasku"
+REPO_URL="https://git.fernwick.example.com/fernwick/fernwick.git"
+WORKDIR="${HOME}/src/fernwick"
+REQUIRED=(go cargo node docker)
 
 if [[ ! -d "$WORKDIR" ]]; then
-  git clone "$REPO_URL" "$WORKDIR"
+  git clone --depth 50 "$REPO_URL" "$WORKDIR"
 fi
 cd "$WORKDIR"
 
-# 必要なツールの確認
-for cmd in go cargo node python3 docker; do
+missing=0
+for cmd in "${REQUIRED[@]}"; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "error: $cmd が見つからない" >&2
-    exit 1
+    printf 'error: %s is not installed\n' "$cmd" >&2
+    missing=$((missing + 1))
   fi
 done
+(( missing == 0 )) || exit 1
 
-# 依存の取得
 go mod download
-(cd web && npm ci)
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r analytics/requirements.txt
+(cd web && npm ci --no-audit)
 
 cat <<EOF > .env.local
-DATABASE_URL=postgres://tasku:tasku@localhost:5432/tasku
+DATABASE_URL=postgres://fernwick:fernwick@localhost:5432/fernwick
 REDIS_URL=redis://localhost:6379/0
 LOG_LEVEL=${LOG_LEVEL:-debug}
 EOF
 
-echo "準備ができた: $(date '+%Y-%m-%d %H:%M:%S')"
+echo "Ready: $(date '+%Y-%m-%d %H:%M:%S')"
 ```
 
-設定は、TOMLのファイルにまとめる。環境ごとの値は、環境変数で上書きできる。
+When the script has finished, start the databases and the API server, and check that it answers. A first session looks like this.
+
+```console
+$ make dev
+docker compose up -d postgres redis
+[+] Running 2/2
+ - Container fernwick-postgres-1  Started
+ - Container fernwick-redis-1     Started
+go run ./cmd/fernwick-api --config config/dev.toml &
+$ curl -s http://localhost:8080/healthz
+{"status":"ok","version":"0.0.0-dev","database":"up"}
+$ fernwick plots list --garden riverside
+ID     NAME         SIZE    STATUS
+P-101  Bed North    6 m2    booked
+P-102  Bed South    6 m2    free
+P-207  Greenhouse   12 m2   maintenance
+$ fernwick plots book P-102 --from 2026-03-01 --to 2026-10-31
+booking 90412 confirmed (reminders at 48h and 6h)
+$ fernwick plots book P-101 --from 2026-03-01 --to 2026-10-31
+error: plot P-101 is already booked for these dates
+$ echo $?
+3
+```
+
+## 3. Configuration
+
+### 3.1 The server
+
+The settings of the server are kept in TOML files. Any value can be overridden with an environment variable.
 
 ```toml
-# config/tasku.toml
-title = "Tasku"
+# config/default.toml: defaults for every environment.
+# Values can be overridden with FERNWICK_* environment variables.
+
+title = "Fernwick"
 version = "2.4.0"
 
 [server]
-host = "0.0.0.0"
-port = 8080
+addr = ":8080"
 read_timeout = "5s"
-write_timeout = "10s"
-allowed_origins = ["https://tasku.example.com", "http://localhost:3000"]
+max_body_bytes = 1_048_576
+trusted_proxies = ["10.0.0.0/8", "192.168.0.0/16"]
 
 [database]
-url = "postgres://tasku:tasku@localhost:5432/tasku"
+url = "postgres://fernwick@db.internal:5432/fernwick"
 max_open_conns = 20
 max_idle_conns = 5
 
+[booking]
+season_start = 2026-03-01
+season_end = 2026-10-31
+max_plots_per_member = 2
+waitlist_enabled = true
+reminder_hours = [48, 6]
+
 [features]
-recurring_tasks = true
-ai_summary = false
-beta_users = [1001, 1002, 1003]
+watering_schedule = true
+sensor_alerts = { enabled = true, threshold = 0.18 }
+shared_tools = false
 
-[[notifications.channels]]
-name = "email"
-enabled = true
-rate_limit_per_minute = 120
-
-[[notifications.channels]]
-name = "push"
-enabled = true
-rate_limit_per_minute = 600
+[[gardens]]
+slug = "riverside"
+name = "Riverside Community Garden"
+plots = 42
+timezone = "Europe/London"
 ```
 
-ローカルでは、Docker Composeでデータベースなどを立ち上げる。
+### 3.2 Deployment
+
+The API server runs on a Kubernetes cluster. Its deployment is described in YAML.
 
 ```yaml
-version: "3.9"
-services:
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_USER: tasku
-      POSTGRES_PASSWORD: tasku
-      POSTGRES_DB: tasku
-    ports:
-      - "5432:5432"
-    volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tasku"]
-      interval: 5s
-      retries: 10
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-  api:
-    build: .
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgres://tasku:tasku@db:5432/tasku
-      LOG_LEVEL: info
-volumes:
-  db-data: {}
+# deploy/api.yaml: the API server on the cluster
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fernwick-api
+  labels:
+    app: fernwick-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: fernwick-api
+  template:
+    metadata:
+      labels:
+        app: fernwick-api
+    spec:
+      containers:
+        - name: api
+          image: registry.fernwick.example.com/api:2.4.0
+          args: ["--config", "/etc/fernwick/prod.toml"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: LOG_LEVEL
+              value: info
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 10
 ```
 
-## 3. データベース
+### 3.3 The sensor gateways
 
-タスクと利用者の表は、次のとおり。タスクの検索を速くするため、期限と状態に索引を張る。
+Each garden shed has a small gateway that collects the readings of the sensors and sends them to the server. Its settings are in an INI file, with one section per sensor.
+
+```ini
+; /etc/fernwick/gateway.ini
+; Settings for the sensor gateway that runs in each garden shed.
+
+[gateway]
+id = riverside-01
+garden = riverside
+log_level = info
+log_file = /var/log/fernwick/gateway.log
+
+[uplink]
+url = https://ingest.fernwick.example.com/v1/readings
+batch_size = 50
+flush_interval = 30s
+retry_max = 5
+; The token is read from a file, never written here.
+token_file = /etc/fernwick/token
+
+[radio]
+frequency_mhz = 868.1
+spreading_factor = 9
+tx_power_dbm = 14
+
+[sensor "P-101"]
+type = soil-moisture
+calibration_dry = 3120
+calibration_wet = 1350
+
+[sensor "P-102"]
+type = soil-moisture
+calibration_dry = 3090
+calibration_wet = 1402
+
+[sensor "greenhouse"]
+type = temperature-humidity
+interval = 300
+alert_above_c = 35.5
+```
+
+## 4. Building
+
+### 4.1 Container images
+
+The services are shipped as container images. The build stage compiles the program, and the final image contains only the binary and its configuration.
+
+```dockerfile
+# syntax=docker/dockerfile:1.7
+# Build the API server in one stage and run it from a small image.
+
+ARG GO_VERSION=1.26
+FROM golang:${GO_VERSION}-bookworm AS build
+WORKDIR /src
+
+# Download the modules first, so that this layer is cached.
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+
+COPY . .
+ARG VERSION=dev
+RUN CGO_ENABLED=0 GOOS=linux go build \
+      -trimpath \
+      -ldflags "-s -w -X main.version=${VERSION}" \
+      -o /out/fernwick-api ./cmd/fernwick-api
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 fernwick
+COPY --from=build /out/fernwick-api /usr/local/bin/fernwick-api
+COPY config/ /etc/fernwick/
+ENV FERNWICK_ENV=production \
+    TZ=UTC
+EXPOSE 8080
+USER fernwick
+HEALTHCHECK --interval=30s CMD ["fernwick-api", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/fernwick-api"]
+CMD ["--config", "/etc/fernwick/prod.toml"]
+```
+
+### 4.2 Common tasks
+
+The tasks that everyone runs are in the Makefile at the top of the repository. Each one has a short comment after `##`.
+
+```makefile
+# Makefile: common tasks for the whole repository.
+VERSION ?= $(shell git describe --tags --always --dirty)
+GO      ?= go
+SERVICES := api notifier gateway
+LDFLAGS := -s -w -X main.version=$(VERSION)
+
+.PHONY: all build test lint dev clean
+
+all: lint test build ## Lint, test and build everything
+
+build: $(addprefix bin/fernwick-,$(SERVICES)) ## Build the Go services
+
+bin/fernwick-%: $(shell find . -name '*.go' -not -path './web/*')
+	@mkdir -p $(@D)
+	$(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $@ ./cmd/fernwick-$*
+
+test: ## Run the tests with the race detector
+	$(GO) test -race -count=1 ./...
+	cd notifier && cargo test --quiet
+
+lint: ## Check formatting and run vet
+	@test -z "$$(gofmt -l .)" || { echo "run gofmt"; exit 1; }
+	$(GO) vet ./...
+
+dev: ## Start the databases and the API server
+	docker compose up -d postgres redis
+	$(GO) run ./cmd/fernwick-api --config config/dev.toml &
+
+clean:
+	rm -rf bin web/dist
+```
+
+## 5. The database
+
+The data lives in PostgreSQL. The tables of plots and bookings, and a query that the plot map uses, look like this.
 
 ```sql
-CREATE TABLE users (
-    id          BIGSERIAL PRIMARY KEY,
-    email       VARCHAR(255) NOT NULL UNIQUE,
-    name        VARCHAR(100) NOT NULL,
-    created_at  TIMESTAMP WITH TIME ZONE DEFAULT now()
+-- Schema for plots and bookings (PostgreSQL).
+CREATE TABLE plots (
+    id         BIGSERIAL PRIMARY KEY,
+    garden_id  BIGINT NOT NULL REFERENCES gardens (id) ON DELETE CASCADE,
+    code       VARCHAR(16) NOT NULL,
+    area_m2    NUMERIC(6, 2) NOT NULL CHECK (area_m2 > 0),
+    status     VARCHAR(16) NOT NULL DEFAULT 'free',
+    UNIQUE (garden_id, code)
 );
 
-CREATE TABLE tasks (
-    id          BIGSERIAL PRIMARY KEY,
-    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    title       VARCHAR(200) NOT NULL,
-    note        TEXT,
-    status      VARCHAR(20) NOT NULL DEFAULT 'todo',
-    priority    SMALLINT NOT NULL DEFAULT 2,
-    due_at      TIMESTAMP WITH TIME ZONE,
-    done_at     TIMESTAMP WITH TIME ZONE,
-    CHECK (status IN ('todo', 'doing', 'done'))
+CREATE TABLE bookings (
+    id         BIGSERIAL PRIMARY KEY,
+    plot_id    BIGINT NOT NULL REFERENCES plots (id),
+    member_id  BIGINT NOT NULL,
+    starts_on  DATE NOT NULL,
+    ends_on    DATE NOT NULL,
+    cancelled  BOOLEAN NOT NULL DEFAULT FALSE,
+    CHECK (ends_on > starts_on)
 );
 
-CREATE INDEX idx_tasks_user_due ON tasks (user_id, due_at);
-CREATE INDEX idx_tasks_status ON tasks (status) WHERE status <> 'done';
+CREATE INDEX bookings_member_idx ON bookings (member_id) WHERE NOT cancelled;
 
--- 期限切れのタスクを、利用者ごとに数える
-SELECT u.email,
-       COUNT(*) AS overdue,
-       MIN(t.due_at) AS oldest_due
-FROM tasks AS t
-JOIN users AS u ON u.id = t.user_id
-WHERE t.status <> 'done'
-  AND t.due_at < now()
-GROUP BY u.email
-HAVING COUNT(*) >= 3
-ORDER BY overdue DESC
-LIMIT 50;
+/* Free plots per garden today, largest area first. */
+SELECT g.name, COUNT(p.id) AS free_plots, SUM(p.area_m2) AS free_area
+FROM gardens AS g
+JOIN plots AS p ON p.garden_id = g.id
+LEFT JOIN bookings AS b
+       ON b.plot_id = p.id
+      AND NOT b.cancelled
+      AND CURRENT_DATE BETWEEN b.starts_on AND b.ends_on
+WHERE b.id IS NULL AND p.status = 'free'
+GROUP BY g.name
+ORDER BY free_area DESC
+LIMIT 10;
 ```
 
-## 4. APIサーバー(Go)
+## 6. The API server
 
-APIサーバーは、標準ライブラリの`net/http`で書く。タスクの一覧を返すハンドラは、次のとおり。
+### 6.1 Handlers
+
+The API server is written in Go. Each handler checks its input, gives the store a deadline, and turns errors into HTTP status codes.
 
 ```go
-package api
+package booking
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
 )
 
-// Task は 1 件のタスク。
-type Task struct {
-	ID       int64      `json:"id"`
-	Title    string     `json:"title"`
-	Status   string     `json:"status"`
-	Priority int        `json:"priority"`
-	DueAt    *time.Time `json:"due_at,omitempty"`
+// ErrPlotTaken is returned when the plot is already booked for the dates.
+var ErrPlotTaken = errors.New("booking: plot already taken")
+
+// Booking is one member's reservation of a plot.
+type Booking struct {
+	ID       int64     `json:"id"`
+	PlotID   int64     `json:"plot_id"`
+	StartsOn time.Time `json:"starts_on"`
 }
 
-type Store interface {
-	ListTasks(ctx context.Context, userID int64, limit int) ([]Task, error)
+// Handler serves POST /v1/bookings.
+type Handler struct {
+	Create  func(context.Context, *Booking) error
+	Timeout time.Duration
 }
 
-var ErrNotFound = errors.New("not found")
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var b Booking
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+		http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), h.Timeout)
+	defer cancel()
 
-func ListHandler(s Store) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		userID, err := strconv.ParseInt(r.URL.Query().Get("user"), 10, 64)
-		if err != nil {
-			http.Error(w, "bad user id", http.StatusBadRequest)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-
-		tasks, err := s.ListTasks(ctx, userID, 100)
-		switch {
-		case errors.Is(err, ErrNotFound):
-			http.NotFound(w, r)
-			return
-		case err != nil:
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"tasks": tasks, "count": len(tasks)})
+	switch err := h.Create(ctx, &b); {
+	case errors.Is(err, ErrPlotTaken):
+		http.Error(w, err.Error(), http.StatusConflict)
+	case err != nil:
+		http.Error(w, "internal error", 500)
+	default:
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(b)
 	}
 }
 ```
 
-APIの応答は、次の形のJSONになる。
+### 6.2 Readings from the gateways
+
+The gateways send their readings over gRPC. The messages and the service are defined with Protocol Buffers, and the Go and C++ code is generated from these files.
+
+```protobuf
+// proto/fernwick/sensors/v1/readings.proto
+syntax = "proto3";
+
+package fernwick.sensors.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "fernwick.example.com/gen/sensors/v1;sensorsv1";
+
+// SensorKind is what a sensor measures.
+enum SensorKind {
+  SENSOR_KIND_UNSPECIFIED = 0;
+  SENSOR_KIND_SOIL_MOISTURE = 1;
+  SENSOR_KIND_TEMPERATURE = 2;
+}
+
+// Reading is one measurement sent by a gateway.
+message Reading {
+  string sensor_id = 1;
+  SensorKind kind = 2;
+  double value = 3;
+  google.protobuf.Timestamp measured_at = 4;
+  map<string, string> labels = 5;
+  reserved 6;
+  reserved "battery";
+}
+
+message UploadRequest {
+  string gateway_id = 1;
+  repeated Reading readings = 2;
+}
+
+message UploadResponse {
+  uint32 accepted = 1;
+  optional string retry_after = 2;
+}
+
+message WatchRequest {
+  string garden = 1;
+}
+
+service ReadingService {
+  // Upload stores a batch of readings.
+  rpc Upload(UploadRequest) returns (UploadResponse);
+  // Watch streams the readings of one garden as they arrive.
+  rpc Watch(WatchRequest) returns (stream Reading) {}
+}
+```
+
+### 6.3 The GraphQL schema
+
+The web and mobile apps read data through GraphQL. The schema, and a query that the plot list sends, are below.
+
+```graphql
+# schema.graphql: the API used by the web and mobile apps.
+scalar Date
+
+"A community garden with plots to book."
+type Garden {
+  id: ID!
+  slug: String!
+  name: String!
+  plots(status: PlotStatus = FREE, first: Int = 20, after: String): PlotConnection!
+}
+
+enum PlotStatus {
+  FREE
+  BOOKED
+  MAINTENANCE
+}
+
+type Plot {
+  id: ID!
+  code: String!
+  areaM2: Float!
+  status: PlotStatus!
+  moisture: Float @deprecated(reason: "Use the readings API.")
+}
+
+type PlotConnection {
+  nodes: [Plot!]!
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
+type Booking {
+  id: ID!
+  plot: Plot!
+  startsOn: Date!
+  endsOn: Date!
+}
+
+type Query {
+  garden(slug: String!): Garden
+  myBookings: [Booking!]!
+}
+
+type Mutation {
+  bookPlot(plotId: ID!, startsOn: Date!, endsOn: Date!): Booking!
+}
+
+query FreePlots($slug: String!, $after: String) {
+  garden(slug: $slug) {
+    name
+    plots(status: FREE, after: $after) {
+      nodes { id code areaM2 }
+      endCursor
+    }
+  }
+}
+```
+
+### 6.4 The REST API
+
+Partners and scripts use the REST API instead. A booking is made with one request. Send an `Idempotency-Key`, so that a request sent twice books only once.
+
+```http
+POST /v1/bookings HTTP/1.1
+Host: api.fernwick.example.com
+Authorization: Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiI1NTMxIn0.c2lnbmF0dXJl
+Content-Type: application/json
+Accept: application/json
+Accept-Language: en-GB
+Idempotency-Key: 6f1c2a90-3b7e-4d55-9a0e-7c2f8e41d3b2
+User-Agent: FernwickWeb/2.4.0
+Content-Length: 121
+
+{
+  "plot_id": 102,
+  "member_id": 5531,
+  "starts_on": "2026-03-01",
+  "ends_on": "2026-10-31",
+  "reminders": [48, 6]
+}
+```
+
+The server answers with `201 Created` and the new booking in JSON.
 
 ```json
 {
-  "tasks": [
-    {
-      "id": 42,
-      "title": "週次の報告を書く",
-      "status": "doing",
-      "priority": 1,
-      "due_at": "2026-11-06T18:00:00+09:00"
-    },
-    {
-      "id": 43,
-      "title": "請求書を確認する",
-      "status": "todo",
-      "priority": 2
-    }
-  ],
-  "count": 2,
-  "next_cursor": null,
-  "elapsed_ms": 3.25
+  "id": 90412,
+  "status": "confirmed",
+  "plot": {
+    "id": 102,
+    "code": "P-102",
+    "garden": "riverside",
+    "area_m2": 6.0
+  },
+  "member_id": 5531,
+  "starts_on": "2026-03-01",
+  "ends_on": "2026-10-31",
+  "price": { "amount": 4500, "currency": "GBP", "discounted": false },
+  "reminders": [48, 6],
+  "watering_slot": null,
+  "links": {
+    "self": "/v1/bookings/90412",
+    "cancel": "/v1/bookings/90412/cancel"
+  },
+  "warnings": []
 }
 ```
 
-## 5. 通知の配信(Rust)
+## 7. The notifier
 
-通知の配信は、送信の失敗に強くするため、Rustで書いた。失敗したら、間隔を伸ばしながら再送する。
+The notifier sends the reminders before a booking starts. It is written in Rust. Sending can fail in several ways, so the errors are an enum.
 
 ```rust
+//! The notifier sends reminders before a booking starts.
 use std::collections::HashMap;
-use std::time::Duration;
+use std::fmt;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub enum Channel {
-    Email(String),
+    Email { address: String },
     Push { device_token: String },
+    Sms(String),
+}
+
+pub struct Reminder {
+    pub booking_id: u64,
+    pub channel: Channel,
+    pub hours_before: u32,
 }
 
 #[derive(Debug)]
-pub struct Notification<'a> {
-    pub user_id: u64,
-    pub title: &'a str,
-    pub body: String,
-    pub channel: Channel,
+pub enum SendError {
+    Timeout(u64),
+    Rejected { code: u16 },
 }
 
-pub trait Sender {
-    fn send(&self, n: &Notification) -> Result<(), String>;
-}
-
-/// 失敗したら、間隔を 2 倍にしながら最大 `max_retries` 回まで送り直す。
-pub fn send_with_retry<S: Sender>(s: &S, n: &Notification, max_retries: u32) -> Result<u32, String> {
-    let mut wait = Duration::from_millis(100);
-    for attempt in 0..=max_retries {
-        match s.send(n) {
-            Ok(()) => return Ok(attempt),
-            Err(e) if attempt < max_retries => {
-                eprintln!("retry {} for user {}: {}", attempt + 1, n.user_id, e);
-                std::thread::sleep(wait);
-                wait *= 2;
-            }
-            Err(e) => return Err(e),
+impl fmt::Display for SendError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SendError::Timeout(s) => write!(f, "timed out after {s}s"),
+            SendError::Rejected { code } => write!(f, "rejected with code {code}"),
         }
     }
-    unreachable!()
 }
 
-pub fn count_by_channel(ns: &[Notification]) -> HashMap<&'static str, usize> {
-    let mut m = HashMap::new();
-    for n in ns {
-        let key = match n.channel {
-            Channel::Email(_) => "email",
-            Channel::Push { .. } => "push",
-        };
-        *m.entry(key).or_insert(0) += 1;
+/// Sends the reminders and counts the failures per channel.
+pub fn send_all<F>(send: F, reminders: &[Reminder]) -> HashMap<&'static str, usize>
+where
+    F: Fn(&Reminder) -> Result<(), SendError>,
+{
+    let mut failures = HashMap::new();
+    for r in reminders.iter().filter(|r| r.hours_before > 0) {
+        if send(r).is_err() {
+            let kind = match r.channel {
+                Channel::Email { .. } => "email",
+                Channel::Push { .. } => "push",
+                Channel::Sms(_) => "sms",
+            };
+            *failures.entry(kind).or_insert(0) += 1;
+        }
     }
-    m
+    failures
 }
 ```
 
-## 6. Webの画面
+## 8. The web app
 
-### 6.1 TypeScript
+### 8.1 TypeScript
 
-画面の状態は、型を付けて管理する。APIの呼び出しは、失敗したときの型も含めて表す。
+The API calls of the web app have types, including the failures, so that the screens have to handle them.
 
 ```typescript
-export type Status = "todo" | "doing" | "done";
+// web/src/api/bookings.ts
+export type PlotStatus = "free" | "booked" | "maintenance";
 
-export interface Task {
+export interface Plot {
   id: number;
-  title: string;
-  status: Status;
-  priority: 1 | 2 | 3;
-  dueAt?: string;
+  code: string;
+  areaM2: number;
+  status: PlotStatus;
 }
 
-type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Result<T> =
+  | { ok: true; value: T }
+  | { ok: false; status: number; message: string };
 
-export async function fetchTasks(userId: number, signal?: AbortSignal): Promise<Result<Task[]>> {
-  try {
-    const res = await fetch(`/api/tasks?user=${userId}`, { signal });
-    if (!res.ok) {
-      return { ok: false, error: `HTTP ${res.status}` };
-    }
-    const body = (await res.json()) as { tasks: Task[] };
-    return { ok: true, value: body.tasks };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+const BASE_URL = "https://api.fernwick.example.com/v1";
+
+const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
+
+export async function bookPlot<T = { id: number }>(
+  plotId: number,
+  startsOn: Date,
+  endsOn: Date,
+): Promise<Result<T>> {
+  const res = await fetch(`${BASE_URL}/bookings`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plot_id: plotId, starts_on: isoDay(startsOn), ends_on: isoDay(endsOn) }),
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, message: await res.text() };
   }
+  return { ok: true, value: (await res.json()) as T };
 }
 
-export function groupByStatus(tasks: readonly Task[]): Record<Status, Task[]> {
-  const groups: Record<Status, Task[]> = { todo: [], doing: [], done: [] };
-  for (const t of tasks) {
-    groups[t.status].push(t);
-  }
-  return groups;
+export function freeArea(plots: readonly Plot[]): number {
+  return plots.filter((p) => p.status === "free").reduce((sum, p) => sum + p.areaM2, 0);
 }
 ```
 
-### 6.2 JavaScript
+### 8.2 The service worker
 
-ビルドの設定は、JavaScriptで書く。
+Gardens often have a poor signal. A service worker, in plain JavaScript, keeps the plot map usable without a connection.
 
 ```javascript
-// vite.config.js
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+// web/public/sw.js: keeps the plot map usable without a connection.
+const CACHE = "fernwick-v24";
+const PRECACHE = ["/", "/index.html", "/app.css", "/app.js"];
+const STATIC = /\.(css|js|svg|png|woff2)$/i;
 
-const isProd = process.env.NODE_ENV === "production";
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+});
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 3000,
-    proxy: {
-      "/api": { target: "http://localhost:8080", changeOrigin: true },
-    },
-  },
-  build: {
-    sourcemap: !isProd,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes("node_modules")) {
-            return "vendor";
-          }
-        },
-      },
-    },
-  },
-  define: {
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
-  },
+/**
+ * Network first for the API, cache first for static files.
+ */
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET") return;
+
+  if (url.pathname.startsWith("/v1/")) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(request, copy));
+          return res;
+        })
+        .catch(() => caches.match(request)),
+    );
+  } else if (STATIC.test(url.pathname)) {
+    event.respondWith(caches.match(request).then((hit) => hit ?? fetch(request)));
+  }
 });
 ```
 
-### 6.3 HTMLとCSS
+### 8.3 Components
 
-画面の枠は、次のHTMLで作る。
+The screens are React components. The list of plots loads the plots of a garden and lets the member book a free one.
+
+```jsx
+// web/src/components/PlotList.jsx
+import { useEffect, useState } from "react";
+import { bookPlot } from "../api/bookings";
+
+function StatusBadge({ status }) {
+  const label = { free: "Free", booked: "Booked", maintenance: "Closed" }[status];
+  return <span className={`badge badge-${status}`}>{label}</span>;
+}
+
+export default function PlotList({ garden, season, onBooked }) {
+  const [plots, setPlots] = useState([]);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetch(`/v1/gardens/${garden}/plots`)
+      .then((res) => res.json())
+      .then(setPlots)
+      .catch((err) => setError(err.message));
+  }, [garden]);
+
+  async function book(plot) {
+    const result = await bookPlot(plot.id, season.start, season.end);
+    result.ok ? onBooked(result.value) : setError(result.message);
+  }
+
+  if (error) return <p role="alert">Could not load the plots: {error}</p>;
+
+  return (
+    <ul className="plot-list">
+      {plots.map((plot) => (
+        <li key={plot.id}>
+          <strong>{plot.code}</strong> ({plot.areaM2} m&sup2;) <StatusBadge status={plot.status} />
+          {plot.status === "free" && <button onClick={() => book(plot)}>Book</button>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+### 8.4 HTML
+
+The server renders the first view of each garden page in HTML, so that it shows before the scripts load.
 
 ```html
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tasku</title>
-  <link rel="stylesheet" href="/assets/app.css">
+  <title>Riverside Community Garden - Fernwick</title>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+  <script>document.documentElement.className = "js";</script>
 </head>
 <body>
-  <header class="app-header">
-    <h1>Tasku</h1>
-    <nav>
-      <a href="/today" class="active">今日</a>
-      <a href="/upcoming">これから</a>
+  <!-- The header is the same on every page. -->
+  <header class="site-header">
+    <a href="/" class="logo"><img src="/icons/logo.svg" alt="Fernwick" width="32"></a>
+    <nav aria-label="Main">
+      <a href="/gardens">Gardens</a>
+      <a href="/bookings" aria-current="page">My bookings</a>
     </nav>
   </header>
-  <main id="app" data-user-id="1001">
-    <!-- ここに画面を描く -->
-    <p class="loading">読み込み中&hellip;</p>
+  <main id="plots" data-garden="riverside">
+    <h1>Riverside Community Garden</h1>
+    <table class="plots">
+      <tr><th>Plot</th><th>Size</th><th>Status</th></tr>
+      <tr><td>P-102</td><td>6 m&sup2;</td><td><span class="badge badge-free">Free</span></td></tr>
+    </table>
   </main>
-  <script type="module" src="/assets/main.js"></script>
+  <footer>&copy; 2026 Fernwick &middot; <a href="/privacy">Privacy</a></footer>
 </body>
 </html>
 ```
 
-色と余白は、CSSの変数でそろえる。
+### 8.5 Styles
+
+The base styles are plain CSS, with the colors in custom properties.
 
 ```css
+/* web/public/app.css: base styles */
 :root {
-  --color-primary: #2563eb;
-  --color-done: #16a34a;
-  --radius: 8px;
-  --gap: 12px;
+  --green-600: #2f7d4a;
+  --green-100: #e3f4e8;
+  --radius: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-.app-header {
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 16px/1.5 var(--font);
+  color: #1d2a22;
+  background: #fbfcfa;
+}
+
+.site-header {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  padding: var(--gap) calc(var(--gap) * 2);
+  padding: 0.75rem 1.5rem;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.task-card {
+.plots {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.plots tr:nth-child(even) {
+  background-color: var(--green-100);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
   border-radius: var(--radius);
-  padding: 10px 14px;
-  margin-bottom: var(--gap);
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-  transition: transform 0.15s ease-in-out;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.task-card:hover {
-  transform: translateY(-2px);
-}
-
-.task-card.done .title {
-  color: var(--color-done);
-  text-decoration: line-through;
-}
+.badge-free { background: var(--green-600); color: #fff; }
 
 @media (max-width: 600px) {
-  .app-header nav {
-    display: none;
+  .site-header { flex-direction: column; gap: 0.5rem; }
+  .plots th:nth-child(2) { display: none; }
+}
+```
+
+The larger components, such as the booking calendar, are written in SCSS.
+
+```scss
+// web/src/styles/_calendar.scss: the booking calendar
+@use "sass:math";
+@use "sass:map";
+
+$cell-size: 2.5rem !default;
+$colors: (
+  free: #2f7d4a,
+  booked: #8a8f8c,
+  selected: #d98e04,
+);
+
+@mixin cell-state($state) {
+  background: map.get($colors, $state);
+  color: if($state == booked, #fff, #000);
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, $cell-size);
+  gap: math.div($cell-size, 10);
+
+  &__day {
+    width: $cell-size;
+    line-height: $cell-size;
+    text-align: center;
+    border-radius: 50%;
+    cursor: pointer;
+
+    @each $state in map.keys($colors) {
+      &--#{$state} {
+        @include cell-state($state);
+      }
+    }
+
+    &:hover:not(&--booked) {
+      outline: 2px solid map.get($colors, selected);
+    }
+  }
+
+  %label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+  }
+
+  &__weekday {
+    @extend %label;
+    opacity: 0.7;
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: repeat(7, 1fr);
   }
 }
 ```
 
-## 7. モバイルのアプリ
+## 9. The mobile apps
 
-### 7.1 Kotlin(Android)
+### 9.1 Android
+
+The Android app is written in Kotlin. A view model holds the state of each screen, and coroutines load the data.
 
 ```kotlin
-package com.example.tasku
+// android/app/src/main/java/com/fernwick/app/BookingsViewModel.kt
+package com.fernwick.app
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
-data class Task(
-    val id: Long,
-    val title: String,
-    val done: Boolean = false,
-    val priority: Int = 2,
-)
+data class Booking(val id: Long, val plotCode: String, val endsOn: LocalDate)
 
 sealed interface UiState {
     object Loading : UiState
-    data class Loaded(val tasks: List<Task>) : UiState
+    data class Loaded(val bookings: List<Booking>) : UiState
     data class Failed(val message: String) : UiState
 }
 
-class TaskViewModel(private val repo: TaskRepository) : ViewModel() {
-    private val _state = MutableStateFlow<UiState>(UiState.Loading)
-    val state: StateFlow<UiState> = _state
+interface BookingRepository {
+    suspend fun myBookings(): List<Booking>
+    suspend fun cancel(id: Long): Boolean
+}
 
-    fun load(userId: Long) {
-        viewModelScope.launch {
-            _state.value = try {
-                val tasks = repo.list(userId).sortedBy { it.priority }
-                UiState.Loaded(tasks)
-            } catch (e: Exception) {
-                UiState.Failed(e.message ?: "unknown error")
-            }
+class BookingsViewModel(private val repo: BookingRepository) : ViewModel() {
+    val state = MutableStateFlow<UiState>(UiState.Loading)
+
+    fun refresh() = viewModelScope.launch {
+        state.value = try {
+            UiState.Loaded(repo.myBookings().filter { it.endsOn >= LocalDate.now() })
+        } catch (e: Exception) {
+            UiState.Failed(e.message ?: "Unknown error")
         }
     }
 
-    fun toggle(task: Task) {
-        val current = (_state.value as? UiState.Loaded)?.tasks ?: return
-        _state.value = UiState.Loaded(current.map { if (it.id == task.id) it.copy(done = !it.done) else it })
+    fun cancel(booking: Booking) = viewModelScope.launch {
+        if (repo.cancel(booking.id)) refresh()
+        else state.value = UiState.Failed("Could not cancel ${booking.plotCode}")
     }
 }
 ```
 
-### 7.2 Swift(iOS)
+### 9.2 iOS
+
+The iOS app is written in Swift. The stores load data with `async` and `await`, and publish it to the views.
 
 ```swift
-import SwiftUI
+// ios/Fernwick/PlotStore.swift
+import Foundation
 
-struct Task: Identifiable, Codable, Hashable {
+enum PlotStatus: String, Codable { case free, booked, maintenance }
+
+struct Plot: Identifiable, Codable {
     let id: Int
-    var title: String
-    var done: Bool = false
-    var priority: Int = 2
+    let code: String
+    let areaM2: Double
+    var status: PlotStatus
+}
+
+enum APIError: Error {
+    case badStatus(Int)
+    case decoding(Error)
 }
 
 @MainActor
-final class TaskStore: ObservableObject {
-    @Published private(set) var tasks: [Task] = []
-    @Published var errorMessage: String?
+final class PlotStore: ObservableObject {
+    @Published private(set) var plots: [Plot] = []
+    @Published var lastError: APIError?
 
-    private let baseURL = URL(string: "https://tasku.example.com/api")!
+    private let baseURL = URL(string: "https://api.fernwick.example.com/v1")!
 
-    func load(userID: Int) async {
+    func load(garden: String) async {
+        let url = baseURL.appending(path: "gardens/\(garden)/plots")
         do {
-            let url = baseURL.appendingPathComponent("tasks")
-            let (data, _) = try await URLSession.shared.data(from: url)
-            tasks = try JSONDecoder().decode([Task].self, from: data)
-                .sorted { $0.priority < $1.priority }
+            let (data, response) = try await URLSession.shared.data(from: url)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            guard (200..<300).contains(status) else {
+                lastError = .badStatus(status)
+                return
+            }
+            plots = try JSONDecoder().decode([Plot].self, from: data)
         } catch {
-            errorMessage = "読み込みに失敗した: \(error.localizedDescription)"
+            lastError = .decoding(error)
         }
     }
-}
 
-struct TaskListView: View {
-    @StateObject private var store = TaskStore()
-
-    var body: some View {
-        List(store.tasks) { task in
-            HStack {
-                Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
-                Text(task.title)
-            }
-        }
-        .task { await store.load(userID: 1001) }
+    var freeArea: Double {
+        plots.filter { $0.status == .free }.reduce(0) { $0 + $1.areaM2 }
     }
 }
 ```
 
-## 8. 共通のライブラリ
+## 10. The sensors
 
-### 8.1 C
+### 10.1 Firmware
 
-日付の計算は、古い組み込み機器でも使えるよう、Cで書いた共通の部品を使う。
+The soil moisture sensors run firmware in C. It averages several samples, scales them with the calibration of each sensor, and sends a short JSON message by radio.
 
 ```c
-#include <stdio.h>
-#include <stdbool.h>
+/* firmware/moisture.c: reads the soil moisture sensor. */
 #include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
 
-/* 閏年なら true を返す */
-static bool is_leap(int32_t year) {
-    return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+#define SAMPLE_COUNT   8
+#define DRY_THRESHOLD  0.18f
+
+typedef struct {
+    uint16_t raw_dry;   /* ADC value in dry air */
+    uint16_t raw_wet;   /* ADC value in water */
+} calibration_t;
+
+extern uint16_t adc_read(uint8_t channel);
+extern void radio_send(const char *payload, size_t len);
+
+static float read_moisture(uint8_t channel, const calibration_t *cal)
+{
+    uint32_t sum = 0;
+    for (int i = 0; i < SAMPLE_COUNT; i++)
+        sum += adc_read(channel) & 0x0FFFu;
+    float raw = (float)sum / SAMPLE_COUNT;
+    float f = (cal->raw_dry - raw) / (float)(cal->raw_dry - cal->raw_wet);
+    return f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
 }
 
-static const uint8_t days_in_month[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-
-/* 年の初めからの日数(1 月 1 日が 1) */
-int day_of_year(int32_t year, int month, int day) {
-    if (month < 1 || month > 12) {
-        return -1;
-    }
-    int n = day;
-    for (int m = 0; m < month - 1; m++) {
-        n += days_in_month[m];
-    }
-    if (month > 2 && is_leap(year)) {
-        n++;
-    }
-    return n;
-}
-
-int main(void) {
-    printf("%d\n", day_of_year(2026, 11, 1));
-    return 0;
+bool report(const char *sensor_id, uint8_t channel, const calibration_t *cal)
+{
+    char buf[64];
+    float m = read_moisture(channel, cal);
+    int n = snprintf(buf, sizeof buf, "{\"id\":\"%s\",\"m\":%.3f,\"dry\":%d}",
+                     sensor_id, m, m < DRY_THRESHOLD);
+    if (n <= 0 || (size_t)n >= sizeof buf)
+        return false;
+    radio_send(buf, (size_t)n);
+    return true;
 }
 ```
 
-### 8.2 C++
+### 10.2 The gateway
 
-検索の索引は、C++で書いた。
+The gateway is written in C++. It collects the readings and sends them in batches, when a batch is full or old enough.
 
 ```cpp
-#include <algorithm>
+// gateway/src/batcher.hpp: collects readings and sends them in batches.
+#pragma once
+
+#include <chrono>
+#include <functional>
+#include <mutex>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
-namespace tasku {
+namespace fernwick::gateway {
 
-class Index {
+struct Reading {
+    std::string sensor_id;
+    double value = 0.0;
+};
+
+class Batcher {
 public:
-    void add(int id, const std::string& text) {
-        for (auto& word : split(text)) {
-            postings_[word].push_back(id);
-        }
-    }
+    using Flush = std::function<bool(const std::vector<Reading>&)>;
+    using Clock = std::chrono::steady_clock;
 
-    std::vector<int> search(const std::string& word) const {
-        auto it = postings_.find(word);
-        if (it == postings_.end()) {
-            return {};
+    Batcher(std::size_t max_size, std::chrono::seconds max_age, Flush flush)
+        : max_size_{max_size}, max_age_{max_age}, flush_{std::move(flush)} {}
+
+    void add(Reading r) {
+        std::lock_guard<std::mutex> lock{mu_};
+        if (pending_.empty()) started_ = Clock::now();
+        pending_.push_back(std::move(r));
+        if (pending_.size() >= max_size_ || Clock::now() - started_ >= max_age_) {
+            if (flush_(pending_)) pending_.clear();  // else retry with the next one
         }
-        auto ids = it->second;
-        std::sort(ids.begin(), ids.end());
-        ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
-        return ids;
     }
 
 private:
-    static std::vector<std::string> split(const std::string& s) {
-        std::vector<std::string> out;
-        std::string cur;
-        for (char c : s) {
-            if (c == ' ') {
-                if (!cur.empty()) out.push_back(std::move(cur));
-                cur.clear();
-            } else {
-                cur += c;
-            }
-        }
-        if (!cur.empty()) out.push_back(cur);
-        return out;
-    }
-
-    std::unordered_map<std::string, std::vector<int>> postings_;
+    std::size_t max_size_;
+    std::chrono::seconds max_age_;
+    Flush flush_;
+    std::mutex mu_;
+    std::vector<Reading> pending_;
+    Clock::time_point started_{};
 };
 
-}  // namespace tasku
+}  // namespace fernwick::gateway
 ```
 
-### 8.3 C#
+## 11. Billing and partners
 
-社内の集計ツールは、C#で書いた。
+### 11.1 Invoices
+
+Invoices are made by a service in C#. Members on a concession plan, and schools, get a discount.
 
 ```csharp
+// Billing/InvoiceService.cs
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace Tasku.Reports
+namespace Fernwick.Billing;
+
+public enum PlanKind { Standard, Concession, School }
+
+public record InvoiceLine(string Description, int Quantity, decimal UnitPrice)
 {
-    public record TaskRow(long Id, string Title, string Status, DateTime? DueAt);
+    public decimal Total => Quantity * UnitPrice;
+}
 
-    public sealed class WeeklyReport
+public interface IPaymentGateway
+{
+    Task<bool> ChargeAsync(long memberId, decimal amount, string currency);
+}
+
+public sealed class InvoiceService(IPaymentGateway payments)
+{
+    public static decimal Discount(PlanKind plan) => plan switch
     {
-        private readonly ITaskSource _source;
+        PlanKind.Concession => 0.5m,
+        PlanKind.School => 0.25m,
+        _ => 0m,
+    };
 
-        public WeeklyReport(ITaskSource source) => _source = source;
+    public decimal Total(InvoiceLine[] lines, PlanKind plan)
+    {
+        var subtotal = lines.Where(l => l.Quantity > 0).Sum(l => l.Total);
+        return Math.Round(subtotal * (1 - Discount(plan)), 2);
+    }
 
-        public async Task<string> BuildAsync(DateTime weekStart)
-        {
-            var rows = await _source.LoadAsync(weekStart, weekStart.AddDays(7));
-            var done = rows.Count(r => r.Status == "done");
-            var overdue = rows
-                .Where(r => r.Status != "done" && r.DueAt is { } due && due < DateTime.Now)
-                .OrderBy(r => r.DueAt)
-                .ToList();
-
-            var lines = new List<string>
-            {
-                $"週の始め: {weekStart:yyyy-MM-dd}",
-                $"完了: {done} 件 / 全 {rows.Count} 件",
-            };
-            lines.AddRange(overdue.Select(r => $"- 期限切れ: {r.Title} ({r.DueAt:MM/dd})"));
-            return string.Join(Environment.NewLine, lines);
-        }
+    public async Task<bool> ChargeAsync(long memberId, InvoiceLine[] lines, PlanKind plan)
+    {
+        var amount = Total(lines, plan);
+        if (amount <= 0) return true; // nothing to pay
+        var ok = await payments.ChargeAsync(memberId, amount, currency: "GBP");
+        Console.WriteLine($"member {memberId}: {amount:F2} GBP, ok={ok}");
+        return ok;
     }
 }
 ```
 
-### 8.4 Java
+### 11.2 Reports for councils
 
-決済の連携は、Javaで書いた古い部品が残っている。
+The councils that own the gardens receive a report each month. It is built by a service in Java.
 
 ```java
-package com.example.tasku.billing;
+// partners/src/main/java/com/fernwick/partners/PlotReport.java
+package com.fernwick.partners;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
+import java.util.stream.Collectors;
 
-public final class Invoice {
-    private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
+/** Builds the monthly plot report that partner councils receive. */
+public final class PlotReport {
 
-    private final String customerId;
-    private final List<LineItem> items;
-
-    public Invoice(String customerId, List<LineItem> items) {
-        this.customerId = Objects.requireNonNull(customerId);
-        this.items = List.copyOf(items);
-    }
-
-    public BigDecimal subtotal() {
-        return items.stream()
-                .map(LineItem::amount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    public BigDecimal total() {
-        BigDecimal tax = subtotal().multiply(TAX_RATE).setScale(0, RoundingMode.DOWN);
-        return subtotal().add(tax);
-    }
-
-    @Override
-    public String toString() {
-        return "Invoice{customer=" + customerId + ", total=" + total() + "}";
-    }
-
-    public record LineItem(String name, int quantity, BigDecimal unitPrice) {
-        public BigDecimal amount() {
-            return unitPrice.multiply(BigDecimal.valueOf(quantity));
+    public record Row(String garden, String plotCode, double areaM2, boolean booked) {
+        public Row {
+            if (areaM2 <= 0) {
+                throw new IllegalArgumentException("area must be positive: " + areaM2);
+            }
         }
+    }
+
+    private final List<Row> rows;
+
+    public PlotReport(List<Row> rows) {
+        this.rows = List.copyOf(rows);
+    }
+
+    /** Returns the share of the booked area per garden, from 0.0 to 1.0. */
+    public Map<String, Double> occupancy() {
+        return rows.stream().collect(Collectors.groupingBy(Row::garden,
+                Collectors.collectingAndThen(Collectors.toList(), PlotReport::bookedShare)));
+    }
+
+    private static double bookedShare(List<Row> rs) {
+        double total = 0, booked = 0;
+        for (Row r : rs) {
+            total += r.areaM2();
+            if (r.booked()) booked += r.areaM2();
+        }
+        return total == 0 ? 0.0 : booked / total;
     }
 }
 ```
 
-## 9. 分析
+The report is sent as XML, in the format that the councils agreed on.
 
-### 9.1 Python
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Monthly report sent to partner councils. Schema: report-1.2.xsd -->
+<report xmlns="https://schemas.fernwick.example.com/report/1.2"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        month="2026-11" generated="2026-11-29T09:00:00Z">
+  <garden slug="riverside" plots="42">
+    <name>Riverside Community Garden</name>
+    <occupancy unit="share">0.86</occupancy>
+    <plot code="P-101" area="6.00" status="booked"/>
+    <plot code="P-102" area="6.00" status="free"/>
+    <plot code="P-207" area="12.00" status="maintenance">
+      <note><![CDATA[Greenhouse glass replaced on 12 Nov; open again in December.]]></note>
+    </plot>
+  </garden>
+  <totals plots="42" booked="36" waitlist="13">Riverside &amp; Hilltop</totals>
+</report>
+```
 
-利用状況の集計は、Pythonで行う。
+## 12. Analytics
+
+### 12.1 Watering
+
+The analytics team uses Python to find the plots that dry out most often, from a daily export of the readings.
 
 ```python
-from __future__ import annotations
-
+"""analytics/watering.py: how often the plots dry out."""
 import csv
-from collections import Counter
-from dataclasses import dataclass
-from datetime import date, datetime
-from pathlib import Path
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+DRY_THRESHOLD = 0.18
 
 
-@dataclass(frozen=True)
-class Event:
-    user_id: int
-    kind: str
-    at: datetime
+@dataclass
+class PlotStats:
+    readings: list[float] = field(default_factory=list)
+    dry_days: int = 0
+
+    @property
+    def mean(self) -> float:
+        return sum(self.readings) / len(self.readings) if self.readings else 0.0
 
 
-def load_events(path: Path) -> list[Event]:
-    """CSV のイベントの記録を読む。"""
-    with path.open(encoding="utf-8") as f:
-        return [
-            Event(int(row["user_id"]), row["kind"], datetime.fromisoformat(row["at"]))
-            for row in csv.DictReader(f)
-        ]
-
-
-def daily_active_users(events: list[Event]) -> dict[date, int]:
-    users: dict[date, set[int]] = {}
-    for e in events:
-        users.setdefault(e.at.date(), set()).add(e.user_id)
-    return {d: len(u) for d, u in sorted(users.items())}
+def load(path: str, since: date) -> dict[str, PlotStats]:
+    """Read a CSV export of daily readings and group it by plot."""
+    stats = defaultdict(PlotStats)
+    with open(path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if date.fromisoformat(row["day"]) < since:
+                continue
+            value = float(row["moisture"])
+            s = stats[row["plot"]]
+            s.readings.append(value)
+            s.dry_days += value < DRY_THRESHOLD
+    return dict(stats)
 
 
 if __name__ == "__main__":
-    events = load_events(Path("events.csv"))
-    kinds = Counter(e.kind for e in events)
-    print(f"events: {len(events):,}")
-    for kind, n in kinds.most_common(5):
-        print(f"  {kind:<12} {n:>8}")
-    for d, n in daily_active_users(events).items():
-        print(d.isoformat(), n)
+    stats = load("exports/readings.csv", date.today() - timedelta(days=30))
+    worst = sorted(stats.items(), key=lambda kv: kv[1].dry_days, reverse=True)
+    for code, s in worst[:5]:
+        print(f"{code:<8} {s.dry_days:>3} dry days, mean {s.mean:.2f}")
 ```
 
-### 9.2 R
+### 12.2 Occupancy
 
-月ごとのレポートの図は、Rで作る。
+The occupancy of each garden by month is computed in R, and drawn as a chart for the council reports.
 
 ```r
+# analytics/occupancy.R: occupancy by garden and month
 library(dplyr)
 library(ggplot2)
 
-events <- read.csv("events.csv", stringsAsFactors = FALSE)
-events$at <- as.POSIXct(events$at, format = "%Y-%m-%dT%H:%M:%S")
+bookings <- read.csv("exports/bookings.csv", stringsAsFactors = FALSE)
+bookings$starts_on <- as.Date(bookings$starts_on)
 
-monthly <- events %>%
-  mutate(month = format(at, "%Y-%m")) %>%
-  group_by(month, kind) %>%
-  summarise(n = n(), users = n_distinct(user_id), .groups = "drop")
+# Share of the plots booked, per garden and month
+occupancy <- bookings %>%
+  filter(!cancelled, starts_on >= as.Date("2026-01-01")) %>%
+  mutate(month = format(starts_on, "%Y-%m")) %>%
+  group_by(garden, month) %>%
+  summarise(booked = n_distinct(plot_id), .groups = "drop") %>%
+  left_join(read.csv("exports/gardens.csv"), by = "garden") %>%
+  mutate(share = booked / plots)
 
-# 完了の割合
-done_rate <- function(df) {
-  total <- sum(df$n[df$kind == "created"])
-  if (total == 0) return(NA_real_)
-  sum(df$n[df$kind == "completed"]) / total
+low <- subset(occupancy, share < 0.5)
+if (nrow(low) > 0) {
+  message(sprintf("%d garden-months below 50%%", nrow(low)))
 }
 
-rates <- sapply(split(monthly, monthly$month), done_rate)
-print(round(rates * 100, 1))
-
-p <- ggplot(monthly, aes(x = month, y = users, fill = kind)) +
-  geom_col(position = "dodge") +
-  labs(title = "月ごとの利用者数", x = NULL, y = "利用者") +
+plot <- ggplot(occupancy, aes(x = month, y = share, group = garden, colour = garden)) +
+  geom_line(linewidth = 1) +
+  geom_hline(yintercept = 0.5, linetype = "dashed") +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(title = "Plot occupancy", x = NULL, y = "Booked") +
   theme_minimal()
-ggsave("monthly.png", p, width = 8, height = 4.5, dpi = 150)
+
+ggsave("reports/occupancy.png", plot, width = 8, height = 4.5, dpi = 150)
 ```
 
-## 10. 旧管理画面(PHP)
+## 13. The old admin pages
 
-旧管理画面は、PHPで書かれている。新しい画面に移すまでは、ここを直す。
+Some internal tools have not moved to the new server yet. Fix bugs in them, but do not add features.
+
+### 13.1 PHP
+
+The admin page for plots is written in PHP.
 
 ```php
 <?php
+// admin/plots.php: the old admin page for plots (being replaced).
 declare(strict_types=1);
 
-namespace Tasku\Admin;
+namespace Fernwick\Admin;
 
 use PDO;
 
-final class UserController
+final class PlotRepository
 {
     public function __construct(private PDO $db) {}
 
-    public function index(array $query): string
+    /** @return list<array{id:int, code:string, status:string}> */
+    public function byGarden(string $slug, ?string $status = null): array
     {
-        $page = max(1, (int)($query['page'] ?? 1));
-        $limit = 20;
-        $stmt = $this->db->prepare(
-            'SELECT id, email, name FROM users ORDER BY id DESC LIMIT :limit OFFSET :offset'
-        );
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $stmt->bindValue(':offset', ($page - 1) * $limit, PDO::PARAM_INT);
-        $stmt->execute();
-
-        $rows = '';
-        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $user) {
-            $name = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
-            $rows .= "<tr><td>{$user['id']}</td><td>{$name}</td></tr>\n";
+        $sql = 'SELECT p.id, p.code, p.status FROM plots p
+                JOIN gardens g ON g.id = p.garden_id WHERE g.slug = :slug';
+        $params = ['slug' => $slug];
+        if ($status !== null) {
+            $sql .= ' AND p.status = :status';
+            $params['status'] = $status;
         }
-        return "<table>{$rows}</table>";
+        $stmt = $this->db->prepare($sql . ' ORDER BY p.code');
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+}
+
+$repo = new PlotRepository(new PDO($_ENV['DATABASE_DSN'] ?? 'sqlite::memory:'));
+foreach ($repo->byGarden($_GET['garden'] ?? 'riverside') as $plot) {
+    echo '<tr><td>', htmlspecialchars($plot['code']), "</td><td>{$plot['status']}</td></tr>\n";
 }
 ```
 
-## 11. 運用
+### 13.2 Ruby
 
-### 11.1 Ruby
-
-定期の作業は、Rubyのスクリプトで行う。
+The tasks run at the start of each season are Rake tasks in Ruby. This one renews the bookings that members asked to keep.
 
 ```ruby
+# lib/tasks/season.rake: tasks run at the start of each season
+require "date"
 require "json"
-require "net/http"
-require "time"
 
-module Tasku
-  class Reminder
-    DEFAULT_HOURS = 24
+module Fernwick
+  class SeasonRollover
+    attr_reader :errors
 
-    def initialize(api_url:, token:, hours: DEFAULT_HOURS)
-      @api_url = URI(api_url)
-      @token = token
-      @hours = hours
+    LENGTH = 244 # days, from 1 March to 31 October
+
+    def initialize(starts_on: Date.new(Date.today.year, 3, 1))
+      @starts_on = starts_on
+      @errors = []
     end
 
-    def due_soon
-      res = Net::HTTP.get_response(@api_url + "/tasks?due_within=#{@hours}h")
-      raise "HTTP #{res.code}" unless res.is_a?(Net::HTTPSuccess)
-
-      JSON.parse(res.body, symbolize_names: true)[:tasks]
-        .reject { |t| t[:status] == "done" }
-        .sort_by { |t| Time.parse(t[:due_at]) }
-    end
-
-    def run
-      tasks = due_soon
-      return puts("no tasks") if tasks.empty?
-
-      tasks.each do |t|
-        puts format("%-30s %s", t[:title], t[:due_at])
+    def call(bookings)
+      bookings.select { |b| b[:renew] && !b[:cancelled] }.each_with_object([]) do |b, out|
+        if b[:member_id].nil?
+          @errors << "booking #{b[:id]} has no member"
+          next
+        end
+        out << { plot_id: b[:plot_id], member_id: b[:member_id],
+                 starts_on: @starts_on.iso8601, ends_on: (@starts_on + LENGTH).iso8601 }
       end
     end
   end
 end
 
-Tasku::Reminder.new(api_url: ENV.fetch("TASKU_API"), token: ENV["TASKU_TOKEN"]).run if $PROGRAM_NAME == __FILE__
+namespace :season do
+  desc "Renew the bookings that members asked to keep"
+  task :rollover, [:garden] => :environment do |_t, args|
+    job = Fernwick::SeasonRollover.new
+    rows = job.call(Booking.for_garden(args.fetch(:garden, "riverside")).map(&:to_h))
+    puts JSON.pretty_generate(rows)
+    warn job.errors.join("\n") unless job.errors.empty?
+  end
+end
 ```
 
-### 11.2 設定の変更
+## 14. Operations
 
-設定を変えるときは、変更の差分をレビューに出す。
+### 14.1 Garden kiosks
+
+Some gardens have a touch screen in the shed, where members without a phone can book a plot. The kiosks run Windows, and are updated with a PowerShell script.
+
+```powershell
+# scripts/Update-Kiosk.ps1: installs a new build on a garden kiosk.
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [Parameter(Mandatory)]
+    [string]$ComputerName,
+
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string]$Version = '2.4.0'
+)
+
+$ErrorActionPreference = 'Stop'
+$package = "https://downloads.fernwick.example.com/kiosk/FernwickKiosk-$Version.msi"
+
+if (-not (Test-Connection -ComputerName $ComputerName -Count 2 -Quiet)) {
+    Write-Error "Kiosk $ComputerName does not answer."
+}
+
+if ($PSCmdlet.ShouldProcess($ComputerName, "Install kiosk $Version")) {
+    $status = Invoke-Command -ComputerName $ComputerName -ScriptBlock {
+        param($Url)
+        $path = Join-Path $env:TEMP 'FernwickKiosk.msi'
+        Invoke-WebRequest -Uri $Url -OutFile $path -TimeoutSec 120
+        $proc = Start-Process msiexec.exe -ArgumentList '/i', $path, '/qn' -Wait -PassThru
+        if ($proc.ExitCode -ne 0) {
+            throw "msiexec failed with exit code $($proc.ExitCode)"
+        }
+        (Get-Service -Name 'FernwickKiosk').Status
+    } -ArgumentList $package
+
+    Write-Host ("{0}: {1} ({2})" -f $ComputerName, $status, $Version) -ForegroundColor Green
+}
+```
+
+### 14.2 Reviewing changes
+
+Every change goes through review, with its diff. This one lets each garden set its own limit of plots per member.
 
 ```diff
-diff --git a/config/tasku.toml b/config/tasku.toml
-index 3f2a1b0..8c9d4e2 100644
---- a/config/tasku.toml
-+++ b/config/tasku.toml
-@@ -9,8 +9,8 @@ allowed_origins = ["https://tasku.example.com", "http://localhost:3000"]
- [database]
- url = "postgres://tasku:tasku@localhost:5432/tasku"
--max_open_conns = 20
--max_idle_conns = 5
-+max_open_conns = 40
-+max_idle_conns = 10
+diff --git a/internal/booking/limits.go b/internal/booking/limits.go
+index 4f2a91c..b83e0d7 100644
+--- a/internal/booking/limits.go
++++ b/internal/booking/limits.go
+@@ -12,9 +12,14 @@ import (
+-// MaxPlots is the number of plots one member may book in a season.
+-const MaxPlots = 2
++// DefaultMaxPlots is the number of plots one member may book in a season.
++const DefaultMaxPlots = 2
  
- [features]
- recurring_tasks = true
--ai_summary = false
-+ai_summary = true
+-func CheckLimit(current int) error {
+-	if current >= MaxPlots {
+-		return fmt.Errorf("limit of %d plots reached", MaxPlots)
++// CheckLimit reports an error when a member already has max plots.
++// A garden may set its own limit; zero means DefaultMaxPlots.
++func CheckLimit(current, max int) error {
++	if max <= 0 {
++		max = DefaultMaxPlots
++	}
++	if current >= max {
++		return fmt.Errorf("limit of %d plots reached", max)
+ 	}
+ 	return nil
+ }
 ```
 
-### 11.3 外部の連携
+## 15. Writing documentation
 
-外部の会計サービスとは、XMLでデータをやり取りする。
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<invoices xmlns="https://accounting.example.com/schema/v2" generated="2026-11-01T09:00:00+09:00">
-  <invoice id="INV-2026-1101" currency="JPY">
-    <customer code="C-1001">株式会社サンプル</customer>
-    <!-- 明細 -->
-    <items>
-      <item sku="PLAN-PRO" quantity="12" unit-price="1200"/>
-      <item sku="SEAT-ADD" quantity="5" unit-price="300"/>
-    </items>
-    <note><![CDATA[支払いは月末締め、翌月末払い。]]></note>
-    <total tax-included="true">17490</total>
-  </invoice>
-</invoices>
-```
-
-## 12. 文書の書き方
-
-この開発ガイドのような文書は、Markdownで書く。書き方の例は次のとおり。
+Documents such as this guide, and the release notes, are written in Markdown. Here is an example.
 
 ```markdown
 ---
-title: リリースノート 2.4.0
-date: 2026-11-01
+title: Release notes 2.4.0
+date: 2026-11-20
 ---
 
-# リリースノート 2.4.0
+# Release notes 2.4.0
 
-## 新しい機能
+## New features
 
-- **繰り返しのタスク**: 毎週や毎月のタスクを作れるようにした
-- [x] 通知の時刻を選べるようにした
-- [ ] 共有のリスト(次の版で入れる)
+- **Watering rota:** the members of a plot can share a weekly rota
+- [x] Reminders 48 and 6 hours before a booking starts
+- [ ] Shared tools (planned for 2.5)
 
-1. 設定の画面を開く
-2. 「通知」を選ぶ
+## Turning on the rota
 
-> 古い版のアプリでは、繰り返しのタスクは表示されない。
+1. Open *Settings* on the garden page
+2. Choose **Watering** and pick the days
+3. Press `Save`
 
-詳しくは [ヘルプ](https://tasku.example.com/help) を見ること。`tasku sync` で手動で同期できる。
+> Older versions of the app (before 2.3) do not show the rota.
+
+| Platform | Minimum version |
+| -------- | --------------- |
+| Android  | 2.3.0           |
+| iOS      | 2.3.1           |
+
+The API adds one field to `Plot`:
+
+    latestReading { value measuredAt }
+
+See [the API changes](https://docs.fernwick.example.com/api/changes#2-4-0) for details,
+or run `fernwick sync --dry-run` to try it. Thanks to everyone who sent ~~bugs~~ feedback!
 ```
 
-コマンドの出力の例のように、色付けしないものは`text`にする。
+Output that should not be colored, such as the output of a command, goes in a `text` block.
 
 ```text
-$ tasku sync --verbose
-connecting to https://tasku.example.com ... ok
-downloaded 128 tasks (3 updated, 1 deleted)
-done in 0.42s
+$ fernwick sync --verbose
+connecting to https://api.fernwick.example.com ... ok
+downloaded 42 plots (3 updated, 1 removed)
+uploaded 128 readings from 2 gateways
+done in 0.38s
 ```
 
-以上で、開発ガイドを終える。分からないことがあれば、開発のチャンネルで質問すること。
+That is the end of the guide. If anything is unclear, ask in the development channel.
