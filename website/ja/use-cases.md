@@ -1,6 +1,6 @@
 # 使い方の例
 
-速さが効くのはどんな場面か、よくある作業では何を実行すればよいかをまとめました。各オプションや関数の働きは、[コマンド `fhl`](cli.html)と[ライブラリ](library.html)のページで説明しています。
+速さが効くのはどんな場面か、よくある作業では何を実行すればよいかをまとめました。各オプションや関数の働きは、[コマンド `fhl`](cli.html) と[ライブラリ](library.html)のページで説明しています。
 
 ## 速さが効く場面
 
@@ -59,9 +59,9 @@ fhl --theme dark:tokyo-night docs/   # Tokyo Night のダークの配色だけ
 fhl --theme both:github docs/        # GitHub。閲覧者のデバイスの設定に合わせてライトかダークになる
 ```
 
-`both` は閲覧者のデバイスの設定に従います。サイトに独自のライトとダークの切り替えがあるなら、`--theme-selector dark:':root[data-theme="dark"]' --theme-selector light:':root[data-theme="light"]'`（または自分のセレクター）を追加してください。デバイスの設定より、その切り替えが優先されるようになります。デバイスの設定を無視する方法は、[テーマと CSS](themes.html)を見てください。
+`both` は閲覧者のデバイスの設定に従います。サイトに独自のライトとダークの切り替えがあるなら、`--theme-selector dark:':root[data-theme="dark"]' --theme-selector light:':root[data-theme="light"]'`（または自分のセレクター）を追加してください。デバイスの設定より、その切り替えが優先されるようになります。デバイスの設定を無視する方法は、[テーマと CSS](themes.html) を見てください。
 
-詳しくは[テーマと CSS](themes.html)と `fhl --list-themes` を見てください。
+詳しくは[テーマと CSS](themes.html) と `fhl --list-themes` を見てください。
 
 ### 静的サイトのビルド
 
@@ -73,7 +73,7 @@ fhl -o build/html/ content/
 
 ファイルごとに 1 回ずつではなく、フォルダー全体に対して 1 回だけ実行してください。起動のたびに数ミリ秒かかります。出力は本文だけの HTML なので、自分のテンプレートに埋め込み、テンプレートから `highlight.css` を読み込んでください。
 
-詳しくは[出力する HTML](cli.html#html)と `fhl --help` を見てください。
+詳しくは [HTML](cli.html#html) と `fhl --help` を見てください。
 
 ### コードの色だけを使う
 
@@ -85,7 +85,7 @@ fhl --code-blocks page.md
 
 各行には、ブロックの行番号と言語、そして 3 つに分けた HTML（`open`、`code`、`close`）が入っています。そのため、自分の変換ツールが書き出したコードブロックに、色を付けたコードを差し込めます。色を付けるには `highlight.css`（`fhl --print-css > highlight.css`）を読み込んでください。
 
-詳しくは[コードブロックだけ](cli.html#コードブロックだけを書き出す)と `fhl --help` を見てください。
+詳しくは[コードブロックだけを書き出す](cli.html#コードブロックだけを書き出す)と `fhl --help` を見てください。
 
 ### 1 つの HTML ファイル
 
@@ -97,7 +97,7 @@ fhl --single-html README.md
 
 CSS は `<head>` に入っていて、ほかに必要なものはありません。見出しには id が付くので、Markdown に書いた目次（`[Setup](#setup)`）もそのまま使えます。
 
-詳しくは[出力する HTML](cli.html#html)と `fhl --help` を見てください。
+詳しくは [HTML](cli.html#html) と `fhl --help` を見てください。
 
 ### ソースコードのファイル
 
@@ -201,4 +201,4 @@ import _ "github.com/toshi-kuji/fasthighlight/lang/golang"
 
 `lang/all` はすべての言語を import します。
 
-詳しくは[言語の選び方](library.html#言語を選ぶ)を見てください。
+詳しくは[言語を選ぶ](library.html#言語を選ぶ)を見てください。

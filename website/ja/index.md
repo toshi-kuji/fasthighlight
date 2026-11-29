@@ -18,7 +18,7 @@ AI エージェントに任せるなら、次の文を貼り付けてくださ�
 https://github.com/toshi-kuji/fasthighlight/releases/latest から fhl をインストールして、`fhl --help` を実行して。
 ```
 
-[AI エージェントで使う方法](cli.html#ai-エージェントでインストールする)
+[AI エージェントでインストールする](cli.html#ai-エージェントでインストールする)
 
 [GitHub](https://github.com/toshi-kuji/fasthighlight) · [目次](contents.html) · [✨デモ](../demo/)
 
@@ -94,7 +94,7 @@ err := markdown.NewConverter().Convert(src, w)
 
 ## よくある質問
 
-**ライブラリですか？コマンドですか？**
+**ライブラリですか、コマンドですか？**
 両方です。中心は Go のライブラリで、`fhl` はその上に作ったコマンドです（ライブラリの `markdown.Extension` で変換しています）。2 つは同じリポジトリにある 1 つのモジュールで、バージョンも共通です。
 
 **コマンドだけをインストールできますか？**
@@ -105,12 +105,12 @@ err := markdown.NewConverter().Convert(src, w)
 入りません。`go get github.com/toshi-kuji/fasthighlight` はモジュール全体を 1 つの zip でダウンロードしますが、Go がコンパイルするのは import したパッケージだけです。`fhl` は `main` パッケージなので、import できません。
 
 **使っていない言語も、自分のプログラムに入りますか？**
-入るのは import した言語だけです。`lang/all` はすべての言語を登録し、`lang/golang` などは 1 言語ずつ登録します。[言語の選び方](library.html#言語を選ぶ)
+入るのは import した言語だけです。`lang/all` はすべての言語を登録し、`lang/golang` などは 1 言語ずつ登録します。[言語を選ぶ](library.html#言語を選ぶ)
 
 **goldmark と一緒に使えますか？**
-使えます。自分で用意した goldmark に、`markdown.Extension` を追加してください。`goldmark.New(goldmark.WithExtensions(extension.GFM, &markdown.Extension{}))`
+使えます。自分で用意した goldmark に、`markdown.Extension` を追加してください（`goldmark.New(goldmark.WithExtensions(extension.GFM, &markdown.Extension{}))`）。
 
-**それなら、そもそも goldmark は何のためにあるのですか？同じことをするのでは？**
+**それなら、なぜ goldmark も要るのですか。2 つは同じことをするのではありませんか？**
 役割が違います。goldmark は Markdown を解析して、見出しや表などを HTML にします。fasthighlight が色を付けるのはコードブロックの中身だけで、Markdown のパーサーは持っていません。
 
 **コードのハイライト（`Highlight`）だけを使う場合も、goldmark はコンパイルされますか？**
@@ -137,14 +137,14 @@ err := markdown.NewConverter().Convert(src, w)
 
 ### Markdown の文書全体の変換
 
-| 実装 | `input.md`（30 KB、コードブロック 6 個） | `multilang.md`（25 KB、コードブロック 25 個: 24 言語で 1 個ずつと、プレーンテキスト 1 個） |
+| 実装 | `input.md`（30 KB、コードブロック 6 個） | `multilang.md`（25 KB、コードブロック 25 個。24 言語で 1 個ずつと、プレーンテキスト 1 個） |
 | --- | --- | --- |
 | fasthighlight | 0.46〜0.51 ms | 1.06〜1.12 ms |
 | Chroma（全言語） | 3.37〜3.43 ms | 30.0〜30.2 ms |
 | Node: markdown-it + highlight.js | 2.06〜2.19 ms | 6.89〜7.26 ms |
 | Node: markdown-it + Shiki | 6.03〜7.00 ms | 51.3〜52.9 ms |
 
-- **測ったもの:** Markdown の文書を、コードブロックをハイライトした HTML に変換する時間です。初期化後（ウォーム）の、1 回の変換あたりの中央値で、各セルは 2 回の測定の範囲です。
+- **測ったもの:** Markdown の文書を、コードブロックをハイライトした HTML に変換する時間です。初期化後（ウォーム）の、1 回の変換あたりの中央値で、各セルは 2 回測った値の範囲です。
 - **入力:** [`input.md`](https://github.com/toshi-kuji/fasthighlight/blob/main/testdata/input.md) と [`multilang.md`](https://github.com/toshi-kuji/fasthighlight/blob/main/testdata/multilang.md)。数値を時期をまたいで比べられるように、どちらも作ったとき（2026 年 11 月 4 日）のまま残しています。そのため `multilang.md` にあるのは当時対応していた 24 言語で、その後に追加した 10 言語（Bash Session、Docker、GraphQL、HTTP、INI、Makefile、PowerShell、Protocol Buffer、SCSS、react）は入っていません。
 - **環境:** 2026 年 11 月 13 日、v0.7.2、4 コアのクラウドマシン、Go 1.27.4、Node 22.23.4。
 - **注意:** 実装によって色分けの細かさが違うので、同じ出力どうしではなく、変換全体を比べています。自分で測る方法は [docs/benchmark.md](https://github.com/toshi-kuji/fasthighlight/blob/main/docs/benchmark.md) にあります。
@@ -186,7 +186,7 @@ fasthighlight が対応している言語は <!-- LANG-COUNT --> 個です。
 
 - [コマンド `fhl`](cli.html): インストール、入力と出力、オプション、AI エージェント。リファレンスは `fhl --help`。
 - [ライブラリ](library.html): 2 つのパッケージ、変換、ハイライト、言語。リファレンスは [pkg.go.dev](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight)。
-- [使い方の例](use-cases.html): よくある作業で実行するもの。
+- [使い方の例](use-cases.html): よくある作業で実行するコマンドとコード。
 - [テーマと CSS](themes.html): 配色のテーマ、CSS 変数、トークンのクラス。
 - [Chroma との互換性](compatibility.html): Chroma と同じところ、変えたところ、速い理由。
 

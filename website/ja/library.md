@@ -72,7 +72,7 @@ r := html.New(html.WithExtensions(extension.NewGFMHTMLRenderer(), ext))
 err := r.Render(w, src, p.Parse(src))
 ```
 
-`markdown.NewConverter().Convert(src, w)` は、goldmark v1 の場合と同じように使えます。インデントによるコードブロックは、v1 と同じく goldmark 自身のレンダラーに任せます。コマンド `fhl` は、今も goldmark v1 を使っています。
+`markdown.NewConverter().Convert(src, w)` は、goldmark v1 の場合と同じように使えます。インデントしたコードブロックは、v1 と同じく goldmark 自身のレンダラーに任せます。コマンド `fhl` は、今も goldmark v1 を使っています。
 
 ## コードを 1 つハイライトする
 
@@ -121,7 +121,7 @@ v0.7.2 の時点で、Linux amd64 向けに Go 1.27.4 と `-ldflags "-s -w"` で
 
 ## 色が付かないコードブロックを見つける
 
-変換の前にそうしたブロックを一覧にしたいとき（たとえば、import し忘れた言語について警告したいとき）は、文書を解析し、スキャンしてから書き出します。どの文書も、解析は 1 回で済みます。
+変換の前にそうしたブロックを一覧にしたいとき（たとえば、import していない言語について警告したいとき）は、文書を解析し、スキャンしてから書き出します。どの文書も、解析は 1 回で済みます。
 
 ```go
 c := markdown.NewConverter()
@@ -165,7 +165,7 @@ for _, b := range c.CodeBlocks(doc) {
 
 ### 自分の goldmark で解析する場合
 
-自分の goldmark（独自の拡張、AST の変換、レンダラー）で解析するなら、`Parse` で文書を解析し直す代わりに、その結果を [`NewDocument`](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight/markdown#NewDocument) で包んでください。`CodeBlocks` と `Scan` は、`Parse` で作った文書と同じように使え、どの文書も解析は 1 回で済みます。
+自分の goldmark（独自の拡張、AST トランスフォーマー、レンダラー）で解析するなら、`Parse` で文書を解析し直す代わりに、その結果を [`NewDocument`](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight/markdown#NewDocument) で包んでください。`CodeBlocks` と `Scan` は、`Parse` で作った文書と同じように使え、どの文書も解析は 1 回で済みます。
 
 ```go
 root := md.Parser().Parse(text.NewReader(src)) // md: 自分の goldmark
@@ -175,13 +175,13 @@ for _, b := range c.CodeBlocks(markdown.NewDocument("page.md", src, root)) {
 }
 ```
 
-各ブロックの `Node` は、自分の AST の中のそのブロックのノードです。そのため、自分のレンダラーでは、ブロックを位置ではなくノードで探せます（たとえば `map[*ast.FencedCodeBlock]markdown.HighlightedBlock` を使って）。`CodeBlocks` は、複数のページについて並列に呼び出せます。
+各ブロックの `Node` は、自分の AST の中のそのブロックのノードです。そのため、自分のレンダラーは、ブロックを位置ではなくノードで探せます（たとえば `map[*ast.FencedCodeBlock]markdown.HighlightedBlock` に入れておきます）。`CodeBlocks` は、複数のページについて並列に呼び出せます。
 
-コードブロックとして扱うのは、ルートの下にあるフェンスで囲んだコードブロックのノード（`*ast.FencedCodeBlock`）で、順番もそのままです。自分の AST の変換で別の種類のノードに変えたブロックは含みません。
+コードブロックとして扱うのは、ルートの下にあるフェンスで囲んだコードブロックのノード（`*ast.FencedCodeBlock`）で、順番もそのままです。自分の AST トランスフォーマーが別の種類のノードに変えたブロックは含みません。
 
 ## 並列ハイライト
 
-デフォルト（[`markdown.ParallelAuto`](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight/markdown#Parallelism)）では、1 つの文書のコードブロックを並列にハイライトするのは、それで速くなるときだけです。
+既定（[`markdown.ParallelAuto`](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight/markdown#Parallelism)）では、1 つの文書のコードブロックを並列にハイライトするのは、それで速くなるときだけです。
 
 - 色を付けるコードが合計で 32 KB を超えている。
 - ブロックの数が、言語ごとに必要な数以上ある。必要な数は、`ParallelHint` が `HintHeavy` の言語（CSS を含むプログラミング言語）では 3 個、それ以外（JSON、YAML、HTML、Markdown など）では 4 個。
@@ -206,6 +206,6 @@ fmt.Println("hi")
 ```
 
 - `data-lang` と、`<code>` の `language-` クラスには、Markdown に書かれたとおりの言語名が入ります（このクラスは CommonMark が推奨しているものです）。言語名がなければ、どちらも付きません。
-- 同じ入力からは、バイト単位まで同じ出力になります。
-- ライブラリは CSS を書き出しません。`fhl` が書き出す `highlight.css` か、自分で用意した CSS を使ってください。クラスの一覧は[テーマと CSS](themes.html)にあります。
+- 同じ入力からは、いつもバイト単位で同じ出力になります。
+- ライブラリは CSS を書き出しません。`fhl` が書き出す `highlight.css` か、自分で用意した CSS を使ってください。クラスの一覧は[テーマと CSS](themes.html) にあります。
 - トークンのクラスは、Chroma の HTML フォーマッターに `WithClasses(true)` を指定した場合と同じですが、HTML はより小さくなります。行を `<span class="line"><span class="cl">` で囲まず、空白を `<span class="w">` で囲みません。詳しくは [Chroma との互換性](compatibility.html)を見てください。

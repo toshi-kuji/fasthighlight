@@ -1,6 +1,6 @@
 # Chroma との互換性
 
-fasthighlight は、Go で広く使われているシンタックスハイライト [Chroma](https://github.com/alecthomas/chroma) を基準にしています。
+fasthighlight は、Go で広く使われているシンタックスハイライター [Chroma](https://github.com/alecthomas/chroma) を基準にしています。
 
 > 基準は Chroma 2.27.0 で、その結果を意図して変えたところは一覧にしています。対応している言語では、そうした変更点を除くすべての場所でトークンが Chroma と一致することを、ファズテストで確かめています。
 
@@ -28,7 +28,7 @@ Chroma は基準であって、そっくり写す対象ではありません。C
 | テンプレートリテラルの `${ … }` の中の `{}`（TypeScript、JavaScript、react (JSX)、HTML の `<script>`） | 最初の `}` で `${ … }` が終わるので、その後ろが文字列に見える | 波かっこの数を数える |
 | TypeScript の JSX（`<div …>`） | `<` の後に英字が続くとタグになるので、`Map<string, number>` や `a<b` がタグになり、その後ろにエラーが続くこともある | タグとして扱わない（`<` は演算子） |
 | TypeScript と react (JSX) のテンプレートリテラルにある `\n` などのエスケープ | `\` がエラーになる | JavaScript と同じく、文字列の色 |
-| 型の位置にある型の名前（Go、TypeScript、Java、C#、Kotlin、Rust、Swift、Python、PHP） | 型の色が付くのは `string` や `int` などの組み込み型だけで、自分で定義した型（`User`）には名前の色が付く。そのため `Map<string, User>` では、片方の型にだけ色が付く | 型の色。その言語ですでに型に使っている色と同じ。Go では、構造体のフィールドと埋め込みフィールド、`var`・`const`・`type` の宣言、引数、戻り値、レシーバー（`ctx context.Context`。パッケージは名前空間の色）。TypeScript では、型引数と戻り値の型（`Map<string, User>`、`f<User>()`、`(): User`）。Java と C# では、型引数、宣言の型、引数と戻り値の型（`List<User> xs`、`User get(…)`。C# では `new` と `as` の後も）。Kotlin では、`:` の後と型引数の中の型（`val xs: List<User>`、`): User`）。Rust では、`:` と `->` の後と `::<…>` の中の型（`Vec<User>`。`::` の前のパスは名前空間の色）。Swift では、`:`、`->`、`as`、`is` の後、`[User]`、`User?`、ジェネリクス、継承リストの中の型。Python では、型ヒント（`m: dict[str, User]`、`-> User`、行頭の `xs: list[User]`）。PHP では、引数、戻り値、プロパティの型（`?User $u`、`): A\|B`）。式はそのままにする。比較（`a < b && c > d`）、条件演算子（`c ? a : b`）、関数呼び出し、辞書や構造体のリテラル、Go の引数リストにある名前 1 つだけのもの（`func(T)`。名前とも型とも読める）がそうである。位置がはっきりしないときは、型の色を付けない |
+| 型の位置にある型の名前（Go、TypeScript、Java、C#、Kotlin、Rust、Swift、Python、PHP） | 型の色が付くのは `string` や `int` などの組み込み型だけで、自分で定義した型（`User`）には名前の色が付く。そのため `Map<string, User>` では、片方の型にだけ色が付く | 型の色。その言語ですでに型に使っている色と同じ。Go では、構造体のフィールドと埋め込みフィールド、`var`・`const`・`type` の宣言、引数、戻り値、レシーバー（`ctx context.Context`。パッケージは名前空間の色）。TypeScript では、型引数と戻り値の型（`Map<string, User>`、`f<User>()`、`(): User`）。Java と C# では、型引数、宣言の型、引数と戻り値の型（`List<User> xs`、`User get(…)`。C# では `new` と `as` の後も）。Kotlin では、`:` の後と型引数の中の型（`val xs: List<User>`、`): User`）。Rust では、`:` と `->` の後と `::<…>` の中の型（`Vec<User>`。`::` の前のパスは名前空間の色）。Swift では、`:`、`->`、`as`、`is` の後、`[User]`、`User?`、ジェネリクス、継承リストの中の型。Python では、型ヒント（`m: dict[str, User]`、`-> User`、行頭の `xs: list[User]`）。PHP では、引数、戻り値、プロパティの型（`?User $u`、`): A\|B`）。式はそのままにする。対象は、比較（`a < b && c > d`）、条件演算子（`c ? a : b`）、関数呼び出し、辞書や構造体のリテラル、Go の引数リストにある名前 1 つだけのもの（`func(T)`。名前とも型とも読める）。位置がはっきりしないときは、型の色を付けない |
 | Rust で `:` や `->` の直後にあるキーワード（`x: &mut T` の `mut`、`'a: loop` の `loop`） | 型の色 | キーワードの色 |
 | 現在の Swift の標準ライブラリの名前（`Codable`、`Identifiable`、`Sendable`、`Error`、`Collection` など） | Chroma の組み込みの名前の一覧は Swift 1 と 2 のもの。`Hashable` と `Int` は組み込みだが、`Codable` と `Identifiable` は違うので、`struct Task: Identifiable, Codable, Hashable` では `Hashable` だけが別の色になる | これらにも組み込みの色を付ける。プログラムが自分の型の名前にもよく使う一般的な単語（`Task`、`Result`）は除く |
 | TypeScript、Swift、Ruby で、ASCII 以外の文字で始まる名前 | エラーの色 | 名前の色 |
@@ -59,7 +59,7 @@ Chroma の癖のうち、見た目に表れないものはそのままにして�
 
 ### ほかの実装のやり方
 
-Chroma をはじめ、多くのシンタックスハイライトは、正規表現でできた文法を使います（VS Code や Sublime Text の文法など）。共通の 1 つの仕組みで多くの言語を扱え、既存の文法を再利用でき、言語を追加するには文法のファイルを足せば済みます。多くの言語に対応するには、理にかなった設計です。
+Chroma をはじめ、多くのシンタックスハイライターは、正規表現でできた文法を使います（VS Code や Sublime Text の文法など）。共通の 1 つの仕組みで多くの言語を扱え、既存の文法を再利用でき、言語を追加するには文法のファイルを足せば済みます。多くの言語に対応するには、理にかなった設計です。
 
 ### fasthighlight のやり方
 
