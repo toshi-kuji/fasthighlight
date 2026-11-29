@@ -84,6 +84,23 @@ img { max-width: 100%; height: auto; }
   font-size: 0.9rem;
   color: var(--site-muted);
 }
+/* the right side of the header: the link to the same page in the other language, and the light/dark button */
+.site-tools { display: flex; align-items: center; gap: 0.5rem; }
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.25rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--site-line);
+  border-radius: 1.125rem;
+  color: var(--site-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lang-switch:hover { background: var(--site-tint); }
+.lang-switch:focus-visible { outline: 2px solid var(--site-link); outline-offset: 2px; }
+.lang-switch svg { fill: none; stroke: currentColor; stroke-width: 1.6; }
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -144,6 +161,10 @@ code { font-family: var(--site-mono); font-size: 0.875em; }
   background: var(--site-code-inline);
   word-break: break-word;
 }
+/* In tables, break-word lets a column shrink to one character, splitting even short code such as `light`
+   letter by letter (more so next to Japanese, where a line can break between any two characters).
+   overflow-wrap breaks code only when it would overflow, without making the column that narrow. */
+td code { word-break: normal; overflow-wrap: break-word; }
 pre.highlight {
   padding: 0.9rem 1.1rem;
   border: 1px solid var(--site-line);
