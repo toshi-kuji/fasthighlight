@@ -302,8 +302,6 @@ MOON = ('<svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-
 SUN = ('<svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">'
        '<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1'
        'M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>')
-GLOBE = ('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/>'
-         '<path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5s-1.3 6.7-3.9 9.5c-2.6-2.8-3.9-6-3.9-9.5s1.3-6.7 3.9-9.5z"/></svg>')
 # The language links are plain links, which work without the script; the script also saves the choice.
 TOGGLE = """<script>(function(){
 var r=document.documentElement,b=document.querySelector(".theme-toggle"),m=matchMedia("(prefers-color-scheme: dark)");
@@ -320,7 +318,7 @@ def header(prefix, lang, others):
     contents = prefix + (contents if os.path.exists(os.path.join(out, contents)) else "contents.html")
     switches = "".join(
         f'<a class="lang-switch" href="{href}" hreflang="{code}" lang="{code}" title="{h.escape(LANGS[code]["switch_to"])}">'
-        f'{GLOBE}<span>{h.escape(LANGS[code]["name"])}</span></a>'
+        f'{h.escape(LANGS[code]["name"])}</a>'
         for code, href in others.items())
     return (f'<header class="site-header"><nav><a href="{home}">fasthighlight</a> · '
             f'<a href="{contents}">{h.escape(l["contents"])}</a></nav>'

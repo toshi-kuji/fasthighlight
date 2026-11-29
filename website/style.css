@@ -85,11 +85,10 @@ img { max-width: 100%; height: auto; }
   color: var(--site-muted);
 }
 /* the right side of the header: the link to the same page in the other language, and the light/dark button */
-.site-tools { display: flex; align-items: center; gap: 0.5rem; }
+.site-tools { display: flex; align-items: center; gap: 1rem; }
 .lang-switch {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
   height: 2.25rem;
   padding: 0 0.8rem;
   border: 1px solid var(--site-line);
@@ -100,7 +99,6 @@ img { max-width: 100%; height: auto; }
 }
 .lang-switch:hover { background: var(--site-tint); }
 .lang-switch:focus-visible { outline: 2px solid var(--site-link); outline-offset: 2px; }
-.lang-switch svg { fill: none; stroke: currentColor; stroke-width: 1.6; }
 .theme-toggle {
   display: inline-flex;
   align-items: center;
