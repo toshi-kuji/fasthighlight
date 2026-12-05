@@ -7,7 +7,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/text"
 
 	fh "github.com/toshi-kuji/fasthighlight"
 	"github.com/toshi-kuji/fasthighlight/markdown"
@@ -39,6 +45,7 @@ func runCodeBlocks(o *options, e env) int {
 	failed := false
 	files, blocks, uncolored := 0, 0, 0
 	conv := markdown.NewConverter()
+	pr := codeBlocksParser()
 	for _, in := range o.inputs {
 		paths, errs := codeBlockInputs(in)
 		for _, msg := range errs {
@@ -59,7 +66,7 @@ func runCodeBlocks(o *options, e env) int {
 				continue
 			}
 			files++
-			for _, b := range codeBlocksOf(conv, p, []byte(fh.NormalizeNewlines(string(src)))) {
+			for _, b := range codeBlocksOf(conv, pr, p, []byte(fh.NormalizeNewlines(string(src)))) {
 				blocks++
 				if !b.Colored && b.Reason != "plain" {
 					uncolored++
@@ -176,12 +183,20 @@ func codeBlockInputs(in string) ([]string, []string) {
 	return paths, errs
 }
 
+// codeBlocksParser returns the parser of --code-blocks. It reads Markdown as a conversion does (GFM and
+// footnotes, see newMarkdown), so that both find the same code blocks: a block inside a footnote is one, and a
+// block inside a footnote that nothing refers to is not (goldmark drops such a footnote).
+func codeBlocksParser() parser.Parser {
+	return goldmark.New(goldmark.WithExtensions(extension.GFM, extension.Footnote)).Parser()
+}
+
 // codeBlocksOf returns the fenced code blocks of the Markdown src (newlines normalized), colored by the
 // markdown package's CodeBlocks. Front matter is skipped, and lines are counted in the original src.
-func codeBlocksOf(c *markdown.Converter, name string, src []byte) []codeBlock {
+// p is the parser from codeBlocksParser.
+func codeBlocksOf(c *markdown.Converter, p parser.Parser, name string, src []byte) []codeBlock {
 	body, offset := stripFrontMatter(src)
 	var blocks []codeBlock
-	for _, b := range c.CodeBlocks(c.Parse(name, body)) {
+	for _, b := range c.CodeBlocks(markdown.NewDocument(name, body, p.Parse(text.NewReader(body)))) {
 		line := b.Line
 		if line > 0 {
 			line += offset
@@ -189,5 +204,8 @@ func codeBlocksOf(c *markdown.Converter, name string, src []byte) []codeBlock {
 		blocks = append(blocks, codeBlock{File: name, Line: line, Lang: b.Lang, Open: b.Open, Code: b.Code,
 			Close: b.Close, Colored: b.Colored, Reason: b.Reason})
 	}
+	// goldmark moves the footnotes to the end of the document, in the order of their first reference. Write the
+	// blocks in the order of the source instead, as the reader matches them by line with its own converter.
+	sort.SliceStable(blocks, func(i, j int) bool { return blocks[i].Line < blocks[j].Line })
 	return blocks
 }

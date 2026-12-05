@@ -117,10 +117,10 @@ No. goldmark parses Markdown and writes headings, tables and the rest as HTML. f
 No. The `fasthighlight` package and the language packages do not depend on goldmark; only the `markdown` package does.
 
 **Does `fhl` use goldmark?**
-Yes. `fhl` sets up goldmark with GFM and `markdown.Extension` itself, so that `--raw-html` can change how raw HTML is written.
+Yes. `fhl` sets up goldmark with GFM, footnotes and `markdown.Extension` itself, so that `--raw-html` can change how raw HTML is written.
 
 **If I install `fhl`, can I use goldmark too?**
-`fhl` has goldmark built in, so it needs nothing else to convert Markdown. It uses goldmark with GFM only; other goldmark extensions (such as footnotes) cannot be turned on from `fhl`. Installing `fhl` does not make goldmark available to your Go programs; for that, `go get` it in your module.
+`fhl` has goldmark built in, so it needs nothing else to convert Markdown. It uses goldmark with GFM and footnotes (`[^1]`); other goldmark extensions (such as definition lists) cannot be turned on from `fhl`. Installing `fhl` does not make goldmark available to your Go programs; for that, `go get` it in your module.
 
 **What happens to code blocks in languages it does not support?**
 They are escaped, without colors. `fhl --check` lists where they are, except blocks marked as plain text (`text` and the like), which ask for no colors.

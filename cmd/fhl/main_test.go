@@ -508,6 +508,79 @@ func TestRawHTML(t *testing.T) {
 	}
 }
 
+// TestFootnotes checks that footnotes are on: a reference becomes a numbered link, the definitions become a list
+// at the end of the page, and the ids of footnotes cannot collide with heading ids (which never hold a colon).
+func TestFootnotes(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"fn.md":   "# fn:1\n\nText[^1] and more[^note].\n\n[^note]: Second, with `code`.\n[^1]: First.\n",
+		"none.md": "No definition[^1].\n",
+		"code.md": "Text[^1].\n\n[^1]: Note:\n\n    ```go\n    var x = 1\n    ```\n",
+	})
+	t.Chdir(dir)
+	code, out, stderr := fhlRun(t, "", "", false, "--single-html", "-o", "-", "fn.md")
+	if code != 0 {
+		t.Fatalf("code %d\n%s", code, stderr)
+	}
+	for _, want := range []string{
+		`<h1 id="fn1">fn:1</h1>`,
+		`Text<sup id="fnref:1"><a href="#fn:1" class="footnote-ref" role="doc-noteref">1</a></sup>`,
+		`more<sup id="fnref:2"><a href="#fn:2" class="footnote-ref" role="doc-noteref">2</a></sup>`,
+		`<div class="footnotes" role="doc-endnotes">`,
+		`<li id="fn:1">` + "\n<p>First.",
+		`<li id="fn:2">` + "\n<p>Second, with <code>code</code>.",
+		`<a href="#fnref:1" class="footnote-backref" role="doc-backlink">`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	// A reference without a definition stays as text.
+	_, out, _ = fhlRun(t, "", "", false, "-o", "-", "none.md")
+	if out != "<p>No definition[^1].</p>\n" {
+		t.Errorf("no definition: %q", out)
+	}
+	// A code block inside a footnote is highlighted and counted.
+	code, out, stderr = fhlRun(t, "", "", false, "-o", "-", "code.md")
+	if code != 0 || !strings.Contains(out, `<span class="kd">var</span>`) || !strings.Contains(stderr, "1 code blocks (0 uncolored)") {
+		t.Errorf("code in footnote: code %d\n%s\n%s", code, out, stderr)
+	}
+	// --code-blocks finds the same block.
+	code, out, stderr = fhlRun(t, "", "", false, "--code-blocks", "code.md")
+	if code != 0 || !strings.Contains(out, `"line":5,"lang":"go"`) || !strings.Contains(stderr, "1 code blocks (0 uncolored)") {
+		t.Errorf("--code-blocks in footnote: code %d\n%s\n%s", code, out, stderr)
+	}
+	// A footnote that nothing refers to is dropped with its code block, by a conversion and by --code-blocks.
+	// --code-blocks writes the blocks in the order of the source, not in the order of the page (where the
+	// footnote comes last).
+	writeFiles(t, dir, map[string]string{"mix.md": "A[^1].\n\n[^1]: Note:\n\n    ```go\n    var a = 1\n    ```\n\n" +
+		"```sh\necho body\n```\n\n[^u]: Unused:\n\n    ```py\n    x = 1\n    ```\n"})
+	code, out, stderr = fhlRun(t, "", "", false, "-o", "-", "mix.md")
+	sh, goBlock := strings.Index(out, `data-lang="sh"`), strings.Index(out, `data-lang="go"`)
+	if code != 0 || sh < 0 || goBlock < sh || strings.Contains(out, "Unused") || !strings.Contains(stderr, "2 code blocks") {
+		t.Errorf("mix: code %d\n%s\n%s", code, out, stderr)
+	}
+	code, out, stderr = fhlRun(t, "", "", false, "--code-blocks", "mix.md")
+	first, second, _ := strings.Cut(out, "\n")
+	if code != 0 || !strings.Contains(first, `"line":5,"lang":"go"`) || !strings.Contains(second, `"line":9,"lang":"sh"`) ||
+		strings.Contains(out, `"lang":"py"`) || !strings.Contains(stderr, "2 code blocks") {
+		t.Errorf("--code-blocks mix: code %d\n%s\n%s", code, out, stderr)
+	}
+	// A definition that nothing refers to is left out.
+	writeFiles(t, dir, map[string]string{"unused.md": "[^a]: A note with spaces.\n\nBody.\n"})
+	if _, out, _ = fhlRun(t, "", "", false, "-o", "-", "unused.md"); out != "<p>Body.</p>\n" {
+		t.Errorf("unused definition: %q", out)
+	}
+	// --static-site rewrites a link to a page inside a footnote.
+	writeFiles(t, dir, map[string]string{"site/index.md": "# Top\n\nSee[^1].\n\n[^1]: The [guide](guide.md#setup).\n", "site/guide.md": "# Guide\n"})
+	if code, _, stderr = fhlRun(t, "", "", false, "--static-site", "-o", "out/", "site"); code != 0 {
+		t.Fatalf("static site: code %d\n%s", code, stderr)
+	}
+	if page := readFile(t, filepath.Join("out", "index.html")); !strings.Contains(page, `<p>The <a href="guide.html#setup">guide</a>.`) {
+		t.Errorf("link in footnote not rewritten:\n%s", page)
+	}
+}
+
 func TestNewlines(t *testing.T) {
 	dir := t.TempDir()
 	lf := "---\na: 1\n---\n# T\n\n<div>\nx\n</div>\n\n```go\nx := 1\n```\n"
