@@ -117,10 +117,10 @@ err := markdown.NewConverter().Convert(src, w)
 されません。`fasthighlight` パッケージと各言語のパッケージは goldmark に依存していません。依存しているのは `markdown` パッケージだけです。
 
 **`fhl` は goldmark を使っていますか？**
-使っています。`--raw-html` で生の HTML の書き出し方を変えられるように、`fhl` は GFM と `markdown.Extension` を付けた goldmark を自分で組み立てています。
+使っています。`--raw-html` で生の HTML の書き出し方を変えられるように、`fhl` は GFM、脚注、`markdown.Extension` を付けた goldmark を自分で組み立てています。
 
 **`fhl` をインストールすれば、goldmark も使えるようになりますか？**
-`fhl` には goldmark が組み込まれているので、Markdown の変換にほかのものは要りません。使っているのは GFM を付けた goldmark だけで、それ以外の goldmark の拡張（脚注など）を `fhl` から有効にすることはできません。また、`fhl` をインストールしても、自分の Go のプログラムで goldmark を使えるようにはなりません。使うなら、自分のモジュールで `go get` してください。
+`fhl` には goldmark が組み込まれているので、Markdown の変換にほかのものは要りません。使っているのは GFM と脚注（`[^1]`）を付けた goldmark だけで、それ以外の goldmark の拡張（定義リストなど）を `fhl` から有効にすることはできません。また、`fhl` をインストールしても、自分の Go のプログラムで goldmark を使えるようにはなりません。使うなら、自分のモジュールで `go get` してください。
 
 **対応していない言語のコードブロックはどうなりますか？**
 色を付けずにエスケープします。そうしたブロックの場所は `fhl --check` で一覧にできます。ただし、プレーンテキストと指定したブロック（`text` など）は、もともと色を付けないことを求めているので、一覧に含めません。

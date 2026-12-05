@@ -1,6 +1,6 @@
 # The command `fhl`
 
-`fhl` turns Markdown (GFM) and code files into HTML with highlighted code blocks. It writes body-only HTML and a `highlight.css` with the code colors, so that you or an AI agent can put the HTML into your own page and style it.
+`fhl` turns Markdown (GFM, with footnotes) and code files into HTML with highlighted code blocks. It writes body-only HTML and a `highlight.css` with the code colors, so that you or an AI agent can put the HTML into your own page and style it.
 
 This page covers the basics. All flags and examples: run `fhl --help`.
 

@@ -123,7 +123,7 @@ func endedByDashes(fs *flag.FlagSet, consumed []string) bool {
 }
 
 // usage is the usage text written for --help.
-const usage = `fhl converts Markdown (GFM) to HTML with fast syntax highlighting of code blocks.
+const usage = `fhl converts Markdown (GFM, with footnotes) to HTML with fast syntax highlighting of code blocks.
 It writes body-only HTML and a highlight.css with the code colors.
 
 Usage:

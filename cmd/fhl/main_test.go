@@ -508,6 +508,50 @@ func TestRawHTML(t *testing.T) {
 	}
 }
 
+// TestFootnotes checks that footnotes are on: a reference becomes a numbered link, the definitions become a list
+// at the end of the page, and the ids of footnotes cannot collide with heading ids (which never hold a colon).
+func TestFootnotes(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"fn.md":   "# fn:1\n\nText[^1] and more[^note].\n\n[^note]: Second, with `code`.\n[^1]: First.\n",
+		"none.md": "No definition[^1].\n",
+		"code.md": "Text[^1].\n\n[^1]: Note:\n\n    ```go\n    var x = 1\n    ```\n",
+	})
+	t.Chdir(dir)
+	code, out, stderr := fhlRun(t, "", "", false, "--single-html", "-o", "-", "fn.md")
+	if code != 0 {
+		t.Fatalf("code %d\n%s", code, stderr)
+	}
+	for _, want := range []string{
+		`<h1 id="fn1">fn:1</h1>`,
+		`Text<sup id="fnref:1"><a href="#fn:1" class="footnote-ref" role="doc-noteref">1</a></sup>`,
+		`more<sup id="fnref:2"><a href="#fn:2" class="footnote-ref" role="doc-noteref">2</a></sup>`,
+		`<div class="footnotes" role="doc-endnotes">`,
+		`<li id="fn:1">` + "\n<p>First.",
+		`<li id="fn:2">` + "\n<p>Second, with <code>code</code>.",
+		`<a href="#fnref:1" class="footnote-backref" role="doc-backlink">`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	// A reference without a definition stays as text.
+	_, out, _ = fhlRun(t, "", "", false, "-o", "-", "none.md")
+	if out != "<p>No definition[^1].</p>\n" {
+		t.Errorf("no definition: %q", out)
+	}
+	// A code block inside a footnote is highlighted and counted.
+	code, out, stderr = fhlRun(t, "", "", false, "-o", "-", "code.md")
+	if code != 0 || !strings.Contains(out, `<span class="kd">var</span>`) || !strings.Contains(stderr, "1 code blocks (0 uncolored)") {
+		t.Errorf("code in footnote: code %d\n%s\n%s", code, out, stderr)
+	}
+	// --code-blocks finds the same block.
+	code, out, stderr = fhlRun(t, "", "", false, "--code-blocks", "code.md")
+	if code != 0 || !strings.Contains(out, `"line":5,"lang":"go"`) || !strings.Contains(stderr, "1 code blocks (0 uncolored)") {
+		t.Errorf("--code-blocks in footnote: code %d\n%s\n%s", code, out, stderr)
+	}
+}
+
 func TestNewlines(t *testing.T) {
 	dir := t.TempDir()
 	lf := "---\na: 1\n---\n# T\n\n<div>\nx\n</div>\n\n```go\nx := 1\n```\n"

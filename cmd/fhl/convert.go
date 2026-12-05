@@ -35,13 +35,13 @@ type converted struct {
 	uncolored []uncolored
 }
 
-// newMarkdown builds fhl's goldmark. It adds GFM and the fasthighlight extension and sets the handling of raw HTML to rawHTML.
+// newMarkdown builds fhl's goldmark. It adds GFM, footnotes ([^1]) and the fasthighlight extension and sets the handling of raw HTML to rawHTML.
 // For pages that open as they are (--single-html and --static-site, ids), it gives headings ids, so that links
 // within a page work. For --static-site (site), it also rewrites links to Markdown files to the .html pages.
 // newMarkdown returns the goldmark that converts the pages. pages, for --static-site, holds the cleaned paths
 // of the Markdown files that the site converts, the only ones that links are rewritten to (nil otherwise).
 func newMarkdown(rawHTML string, p markdown.Parallelism, ids bool, pages map[string]bool) goldmark.Markdown {
-	opts := []goldmark.Option{goldmark.WithExtensions(extension.GFM, &markdown.Extension{Parallelism: p})}
+	opts := []goldmark.Option{goldmark.WithExtensions(extension.GFM, extension.Footnote, &markdown.Extension{Parallelism: p})}
 	if ids {
 		opts = append(opts, goldmark.WithParserOptions(parser.WithAutoHeadingID()))
 	}
