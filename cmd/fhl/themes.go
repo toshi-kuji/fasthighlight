@@ -318,6 +318,28 @@ var themes = []*theme{
 			"heading": "#a9b1d6", "muted": "#51597d", "error": "#ff5370",
 		},
 	},
+	{
+		name:        "everforest",
+		label:       "Everforest",
+		lightSource: "Everforest Light (sainnhe/everforest-vscode)",
+		darkSource:  "Everforest Dark (sainnhe/everforest-vscode)",
+		light: palette{
+			"background": "#fdf6e3", "text": "#5c6a72", "comment": "#939f91", "keyword": "#f85552",
+			"type": "#3a94c5", "string": "#dfa000", "escape": "#8da101", "number": "#df69ba",
+			"constant": "#df69ba", "function": "#8da101", "builtin": "#8da101", "variable": "#5c6a72",
+			"attribute": "#dfa000", "tag": "#f57d26", "operator": "#f57d26", "punctuation": "#5c6a72",
+			"preproc": "#35a77c", "decorator": "#35a77c", "inserted": "#8da101", "deleted": "#f85552",
+			"heading": "#dfa000", "muted": "#939f91", "error": "#5c6a72",
+		},
+		dark: palette{
+			"background": "#2d353b", "text": "#d3c6aa", "comment": "#859289", "keyword": "#e67e80",
+			"type": "#7fbbb3", "string": "#dbbc7f", "escape": "#a7c080", "number": "#d699b6",
+			"constant": "#d699b6", "function": "#a7c080", "builtin": "#a7c080", "variable": "#d3c6aa",
+			"attribute": "#dbbc7f", "tag": "#e69875", "operator": "#e69875", "punctuation": "#d3c6aa",
+			"preproc": "#83c092", "decorator": "#83c092", "inserted": "#a7c080", "deleted": "#e67e80",
+			"heading": "#dbbc7f", "muted": "#859289", "error": "#d3c6aa",
+		},
+	},
 }
 
 // mode is which of the light and dark colors are written.

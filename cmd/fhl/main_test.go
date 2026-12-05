@@ -822,7 +822,7 @@ func TestListsAndVersion(t *testing.T) {
 		names = append(names, th["name"])
 	}
 	// Same as the theme tables in README.md and website/themes.md.
-	want := "[default github vscode solarized one catppuccin tokyo-night]"
+	want := "[default github vscode solarized one catppuccin tokyo-night everforest]"
 	if fmt.Sprint(names) != want {
 		t.Errorf("--list-themes: %v", names)
 	}

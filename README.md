@@ -72,6 +72,7 @@ Other behavior worth knowing:
 | `one` | One Light | One Dark |
 | `catppuccin` | Catppuccin Latte | Catppuccin Mocha |
 | `tokyo-night` | Tokyo Night Light | Tokyo Night |
+| `everforest` | Everforest Light | Everforest Dark |
 
 `THEME` can be left out for `default` (`--theme light`); without `--theme`, it is `both:default`. For a site with its own light and dark switch, `--theme-selector dark:':root[data-theme="dark"]'` (and `light:…`) adds the colors under that selector, which wins over the device setting (to ignore the device setting, see [Themes and CSS](https://toshi-kuji.github.io/fasthighlight/themes.html)), and `--no-frame` leaves out the background and text color of `pre.highlight`. `default` makes keywords bold, and every color in it has a contrast ratio of at least 6 against its background (above WCAG AA).
 
