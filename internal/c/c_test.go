@@ -38,3 +38,22 @@ func TestRawString(t *testing.T) {
 		}
 	}
 }
+
+// TestPrepareWhileLexing checks that Prepare may be called while another goroutine is tokenizing. C and C++
+// share the word tables, and each language calls Prepare once, so highlighting a C block and a C++ block of
+// one document in parallel does exactly that. Run with -race.
+func TestPrepareWhileLexing(t *testing.T) {
+	Prepare()
+	const code = "int main(void) { return sizeof(size_t); }\n"
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 200 {
+			Lex(code, len(code), Options{})
+		}
+	}()
+	for range 200 {
+		Prepare()
+	}
+	<-done
+}
