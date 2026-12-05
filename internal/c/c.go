@@ -9,6 +9,7 @@ package c
 
 import (
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	fh "github.com/toshi-kuji/fasthighlight"
@@ -49,8 +50,13 @@ var words map[string]uint16
 // longestWord is the length of the longest word in words: a longer run of word characters is in no list.
 var longestWord int
 
-// Prepare builds the word tables.
-func Prepare() {
+var prepareOnce sync.Once
+
+// Prepare builds the word tables. From the second call on it does nothing: C and C++ share the tables and each
+// language calls Prepare once, possibly while the other is already tokenizing in another goroutine.
+func Prepare() { prepareOnce.Do(prepare) }
+
+func prepare() {
 	m := map[string]uint16{}
 	for k, alts := range [numLists]string{cKeywords, cTypes, cReserved, cReservedM, cReservedUnderscore, cBuiltins,
 		cppKeywords, cppCKeywords, cppTypes, cppReserved, cppReservedM, cppReservedUnderscore, cppBuiltins} {
