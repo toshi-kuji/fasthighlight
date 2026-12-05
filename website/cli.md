@@ -146,6 +146,7 @@ Before converting, `fhl` compares every input and every file it would write.
 
 - **Front matter:** a block between `---` lines at the top of a document is skipped when its first line is a YAML key (`title: …`). Otherwise the `---` is Markdown (a thematic break) and everything is converted, as it is without a closing `---`.
 - **Newlines:** `\n`, `\r\n` and `\r` are all read; the output always uses `\n`.
+- **Footnotes:** `[^1]` in the text and `[^1]: …` on a line of its own make a footnote. The footnotes are written as a numbered list at the end of the page, in the order of their first reference. A definition that nothing refers to is left out, with everything in it. A `[^1]` without a definition stays as text.
 
 ## Flags you will use most
 
@@ -197,7 +198,7 @@ fhl: README.html already exists; use --force to overwrite it
 
 ## Code blocks only
 
-If your build already converts Markdown (markdown-it, a Python library, your own code) and only needs the code colors, give `fhl` the same Markdown with `--code-blocks`. It writes each fenced code block, in order, as one line of JSON (JSON Lines) on standard output, and converts nothing else:
+If your build already converts Markdown (markdown-it, a Python library, your own code) and only needs the code colors, give `fhl` the same Markdown with `--code-blocks`. It writes each fenced code block, in the order of the Markdown, as one line of JSON (JSON Lines) on standard output, and converts nothing else:
 
 ```sh
 fhl --code-blocks page.md
@@ -220,7 +221,7 @@ fhl --code-blocks page.md
 - Inputs are Markdown files, folders (their Markdown files, as in a conversion) and `-` for standard input. Only fenced code blocks are written; indented code blocks are not.
 - The summary goes to standard error (`-q` leaves it out), so standard output is only JSON. The exit status is as above: `--strict` exits with 2 if a block is not colored (`plain` blocks do not count).
 - It writes no files and no CSS; get the CSS with `--print-css`.
-- From Go, use the library instead: [`Converter.CodeBlocks`](library.html#only-the-code-blocks) returns the same blocks without starting a program.
+- From Go, use the library instead: [`Converter.CodeBlocks`](library.html#only-the-code-blocks) returns the same blocks without starting a program. It reads GFM without footnotes; to read footnotes as `fhl` does, parse with your own goldmark (with `extension.Footnote`) and use [`NewDocument`](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight/markdown#NewDocument).
 - `reason` can also be `not-built-in` (a supported language whose package is not imported) with the library; `fhl` includes every language, so it does not occur there.
 
 ## AI agents

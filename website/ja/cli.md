@@ -145,6 +145,7 @@ fhl --static-site --theme light --html-lang ja -o dist/ docs/
 
 - **フロントマター:** 文書の先頭にある、`---` の行に挟まれたブロックは、最初の行が YAML のキー（`title: …`）なら飛ばします。そうでなければ `---` は Markdown（区切り線）として扱い、すべてを変換します。閉じる `---` がないときも同じです。
 - **改行:** `\n`、`\r\n`、`\r` のどれでも読めます。出力はいつも `\n` です。
+- **脚注:** 本文の `[^1]` と、行頭に書いた `[^1]: …` が脚注になります。脚注は、最初に参照された順に番号を付けて、ページの最後に一覧として書き出します。どこからも参照されていない定義は、中身ごと書き出しません。定義のない `[^1]` は、文字のまま残ります。
 
 ## よく使うオプション
 
@@ -196,7 +197,7 @@ fhl: README.html already exists; use --force to overwrite it
 
 ## コードブロックだけを書き出す
 
-自分のビルドですでに Markdown を変換していて（markdown-it、Python のライブラリ、自作のコードなど）、コードの配色だけが欲しいなら、同じ Markdown を `--code-blocks` を付けて `fhl` に渡してください。`fhl` は、フェンスで囲んだコードブロックを順に、1 つにつき 1 行の JSON（JSON Lines）で標準出力に書き出し、それ以外は何も変換しません。
+自分のビルドですでに Markdown を変換していて（markdown-it、Python のライブラリ、自作のコードなど）、コードの配色だけが欲しいなら、同じ Markdown を `--code-blocks` を付けて `fhl` に渡してください。`fhl` は、フェンスで囲んだコードブロックを Markdown に書かれた順に、1 つにつき 1 行の JSON（JSON Lines）で標準出力に書き出し、それ以外は何も変換しません。
 
 ```sh
 fhl --code-blocks page.md
@@ -219,7 +220,7 @@ fhl --code-blocks page.md
 - 入力にできるのは、Markdown ファイル、フォルダー（変換と同じく、中にある Markdown ファイル）、標準入力を表す `-` です。書き出すのはフェンスで囲んだコードブロックだけで、インデントしたコードブロックは書き出しません。
 - 要約は標準エラー出力に書き出す（`-q` で省けます）ので、標準出力には JSON だけが出ます。終了ステータスは上と同じで、`--strict` を付けると、色が付かないブロックがあれば 2 で終わります（`plain` のブロックは数えません）。
 - ファイルも CSS も書き出しません。CSS は `--print-css` で取り出してください。
-- Go から使うなら、代わりにライブラリを使ってください。[`Converter.CodeBlocks`](library.html#コードブロックだけを使う) は、プログラムを起動せずに同じブロックを返します。
+- Go から使うなら、代わりにライブラリを使ってください。[`Converter.CodeBlocks`](library.html#コードブロックだけを使う) は、プログラムを起動せずに同じブロックを返します。ただし、読むのは脚注なしの GFM です。`fhl` と同じように脚注を読むには、自分の goldmark（`extension.Footnote` を付けたもの）で解析して、[`NewDocument`](https://pkg.go.dev/github.com/toshi-kuji/fasthighlight/markdown#NewDocument) に渡してください。
 - ライブラリでは、`reason` が `not-built-in`（対応しているが、パッケージを import していない言語）になることもあります。`fhl` にはすべての言語が入っているので、`fhl` では起こりません。
 
 ## AI エージェント

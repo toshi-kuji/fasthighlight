@@ -550,6 +550,35 @@ func TestFootnotes(t *testing.T) {
 	if code != 0 || !strings.Contains(out, `"line":5,"lang":"go"`) || !strings.Contains(stderr, "1 code blocks (0 uncolored)") {
 		t.Errorf("--code-blocks in footnote: code %d\n%s\n%s", code, out, stderr)
 	}
+	// A footnote that nothing refers to is dropped with its code block, by a conversion and by --code-blocks.
+	// --code-blocks writes the blocks in the order of the source, not in the order of the page (where the
+	// footnote comes last).
+	writeFiles(t, dir, map[string]string{"mix.md": "A[^1].\n\n[^1]: Note:\n\n    ```go\n    var a = 1\n    ```\n\n" +
+		"```sh\necho body\n```\n\n[^u]: Unused:\n\n    ```py\n    x = 1\n    ```\n"})
+	code, out, stderr = fhlRun(t, "", "", false, "-o", "-", "mix.md")
+	sh, goBlock := strings.Index(out, `data-lang="sh"`), strings.Index(out, `data-lang="go"`)
+	if code != 0 || sh < 0 || goBlock < sh || strings.Contains(out, "Unused") || !strings.Contains(stderr, "2 code blocks") {
+		t.Errorf("mix: code %d\n%s\n%s", code, out, stderr)
+	}
+	code, out, stderr = fhlRun(t, "", "", false, "--code-blocks", "mix.md")
+	first, second, _ := strings.Cut(out, "\n")
+	if code != 0 || !strings.Contains(first, `"line":5,"lang":"go"`) || !strings.Contains(second, `"line":9,"lang":"sh"`) ||
+		strings.Contains(out, `"lang":"py"`) || !strings.Contains(stderr, "2 code blocks") {
+		t.Errorf("--code-blocks mix: code %d\n%s\n%s", code, out, stderr)
+	}
+	// A definition that nothing refers to is left out.
+	writeFiles(t, dir, map[string]string{"unused.md": "[^a]: A note with spaces.\n\nBody.\n"})
+	if _, out, _ = fhlRun(t, "", "", false, "-o", "-", "unused.md"); out != "<p>Body.</p>\n" {
+		t.Errorf("unused definition: %q", out)
+	}
+	// --static-site rewrites a link to a page inside a footnote.
+	writeFiles(t, dir, map[string]string{"site/index.md": "# Top\n\nSee[^1].\n\n[^1]: The [guide](guide.md#setup).\n", "site/guide.md": "# Guide\n"})
+	if code, _, stderr = fhlRun(t, "", "", false, "--static-site", "-o", "out/", "site"); code != 0 {
+		t.Fatalf("static site: code %d\n%s", code, stderr)
+	}
+	if page := readFile(t, filepath.Join("out", "index.html")); !strings.Contains(page, `<p>The <a href="guide.html#setup">guide</a>.`) {
+		t.Errorf("link in footnote not rewritten:\n%s", page)
+	}
 }
 
 func TestNewlines(t *testing.T) {
