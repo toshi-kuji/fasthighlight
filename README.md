@@ -103,6 +103,8 @@ import (
 err := markdown.NewConverter().Convert(src, w) // GFM to HTML
 ```
 
+Do not call `Parse` or `Convert` of one `Converter` from several goroutines at the same time. `CodeBlocks` and `Render` may be called from several goroutines at the same time, on documents already parsed.
+
 ### Add to your own goldmark
 
 ```go

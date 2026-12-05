@@ -7,6 +7,8 @@ fasthighlight is a Go library that makes syntax highlighting in Markdown convers
 
 ## Commands
 
+`go.mod` has `toolchain go1.27.4`: with an older Go, the `go` command downloads Go 1.27.4 and builds with it. Without network access that download fails (`toolchain not available`); install Go 1.27.4 or later, or set `GOTOOLCHAIN=local` to build with the Go you have (1.25 or later). This is only for building this repository: programs that import the library are not affected.
+
 ```sh
 go test -race -count=1 ./...   # tests
 go vet ./...                   # checks
